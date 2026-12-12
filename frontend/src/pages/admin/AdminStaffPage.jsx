@@ -12,45 +12,60 @@ import {
 
 import { getErrorInfo } from "../../api/client.api";
 import { useToast } from "../../context/ToastContext";
+
 import BrandIcon from "../../components/brand/BrandIcon";
+import Button from "../../components/shared/Button";
+import FormError from "../../components/auth/FormError";
 
 const PAGE_SIZE = 10;
 
+// ============================================================
+// STYLES
+// ============================================================
+
 const CARD = `
-  flex min-w-0 flex-col gap-4 rounded-card
-  border border-line bg-surface p-5 shadow-soft
+  flex min-w-0 flex-col gap-5
+  rounded-panel border border-line
+  bg-surface p-5 text-ink
+  shadow-card sm:p-6
 `;
 
 const FIELD = `
-  min-h-[44px] w-full rounded-xl border border-line
-  bg-surface px-3 py-2.5 text-sm text-ink
-  outline-none focus:border-brand
-  focus:ring-2 focus:ring-brand-accent/30
+  block min-h-[46px] w-full min-w-0
+  rounded-xl border border-line
+  bg-canvas px-4 py-3
+  font-sans text-sm text-ink
+  caret-brand placeholder:text-placeholder
+  transition-colors duration-200
+  hover:border-line-strong
+  focus:border-brand
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
+  disabled:cursor-not-allowed
   disabled:opacity-50
+  motion-reduce:transition-none
 `;
 
 const FOCUS = `
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
 `;
 
-const PRIMARY = `
+const TEXT_LINK = `
   ${FOCUS}
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl bg-brand px-4 py-2.5
-  text-sm font-semibold !text-white
-  transition-colors hover:bg-brand-hover
-  disabled:cursor-not-allowed disabled:opacity-50
+  rounded font-semibold
+  !text-brand-text hover:underline
 `;
 
-const SECONDARY = `
-  ${FOCUS}
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl border border-line bg-surface
-  px-4 py-2.5 text-sm font-semibold !text-ink
-  transition-colors hover:border-brand-accent
-  hover:bg-brand-soft disabled:opacity-50
-`;
+// ============================================================
+// HELPERS
+// ============================================================
 
 function parseInteger(value) {
   if (value == null || String(value).trim() === "") {
@@ -68,34 +83,105 @@ function errorMessage(error, fallback) {
   );
 }
 
-function ErrorNotice({ message }) {
-  if (!message) return null;
+function getPagination(data) {
+  const total = parseInteger(data?.pagination?.total);
 
+  const limit = parseInteger(data?.pagination?.limit) || PAGE_SIZE;
+
+  const totalPages =
+    parseInteger(data?.pagination?.totalPages) ??
+    (total !== null ? Math.ceil(total / limit) : null);
+
+  return { total, totalPages };
+}
+
+function getStaffName(staff) {
+  return staff.user?.name || "Staff member";
+}
+
+function getInitials(name) {
   return (
-    <p
-      role="alert"
-      className="rounded-xl bg-danger-soft p-4 text-sm text-danger"
-    >
-      {message}
-    </p>
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "S"
   );
 }
+
+// ============================================================
+// REFRESH ICON
+// ============================================================
+
+function RefreshIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0"
+    >
+      <path d="M20 11a8 8 0 1 0-2 6" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  );
+}
+
+// ============================================================
+// PROFESSIONAL AVATAR
+// ============================================================
+
+function StaffAvatar({ name, large = false }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`
+        flex shrink-0 items-center justify-center
+        font-display font-extrabold tracking-tight
+        ${
+          large
+            ? "h-16 w-16 rounded-2xl bg-brand text-xl text-brand-on"
+            : "h-11 w-11 rounded-xl bg-brand-soft text-sm text-brand-text"
+        }
+      `}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
+
+// ============================================================
+// STATUS BADGE
+// ============================================================
 
 function StatusBadge({ active, prefix }) {
   return (
     <span
       className={`
-        inline-flex rounded-full px-3 py-1.5
-        text-xs font-semibold
+        inline-flex items-center gap-1.5
+        whitespace-nowrap rounded-full
+        px-3 py-1.5 text-[11px] font-semibold
         ${
           active === true
             ? "bg-success-soft text-success"
             : active === false
               ? "bg-danger-soft text-danger"
-              : "bg-canvas text-muted"
+              : "bg-secondary text-muted"
         }
       `}
     >
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 rounded-full bg-current"
+      />
       {prefix}:{" "}
       {active === true ? "Active" : active === false ? "Inactive" : "Unknown"}
     </span>
@@ -103,7 +189,169 @@ function StatusBadge({ active, prefix }) {
 }
 
 // ============================================================
-// STAFF PROFILE FORM
+// SECTION HEADING
+// ============================================================
+
+function SectionHeading({ icon, title, description, danger = false }) {
+  return (
+    <header className="flex min-w-0 items-start gap-4">
+      <span
+        className={`
+          flex h-12 w-12 shrink-0
+          items-center justify-center rounded-xl
+          ${
+            danger
+              ? "bg-danger-soft text-danger"
+              : "bg-brand-soft text-brand-text"
+          }
+        `}
+      >
+        <BrandIcon name={icon} size={24} />
+      </span>
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <h2
+          className={`
+            font-display !text-xl
+            !font-extrabold !tracking-tight
+            ${danger ? "!text-danger" : "!text-ink"}
+          `}
+        >
+          {title}
+        </h2>
+
+        {description && (
+          <p className="text-sm leading-6 text-muted">{description}</p>
+        )}
+      </div>
+    </header>
+  );
+}
+
+// ============================================================
+// INFORMATION NOTICE
+// ============================================================
+
+function InformationNotice({ title, children }) {
+  return (
+    <div
+      className="
+        flex min-w-0 items-start gap-3
+        rounded-xl border border-brand/10
+        bg-brand-soft p-4
+      "
+    >
+      <BrandIcon
+        name="info"
+        size={19}
+        className="mt-0.5 shrink-0 text-brand-text"
+      />
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {title && <p className="text-xs font-bold text-brand-text">{title}</p>}
+
+        <div className="text-xs leading-6 text-muted">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// PAGINATION
+// ============================================================
+
+function Pagination({
+  page,
+  totalPages,
+  disabled,
+  onChange,
+  label = "Pagination",
+}) {
+  return (
+    <nav
+      aria-label={label}
+      className="
+        flex min-w-0 flex-wrap items-center
+        justify-between gap-3
+        rounded-card border border-line
+        bg-surface p-4
+      "
+    >
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={disabled || page <= 1}
+        onClick={() => onChange(page - 1)}
+      >
+        <span className="rotate-180">
+          <BrandIcon name="arrow" size={16} />
+        </span>
+        Previous
+      </Button>
+
+      <span className="text-xs font-medium tabular-nums text-muted">
+        Page <strong className="text-ink">{page}</strong>
+        {totalPages !== null && ` of ${Math.max(1, totalPages)}`}
+      </span>
+
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={disabled || totalPages === null || page >= totalPages}
+        onClick={() => onChange(page + 1)}
+      >
+        Next
+        <BrandIcon name="arrow" size={16} />
+      </Button>
+    </nav>
+  );
+}
+
+// ============================================================
+// VERIFIED USER CARD
+// ============================================================
+
+function VerifiedUserCard({ user }) {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-success/20
+        bg-success-soft p-4
+      "
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-2 text-xs font-bold text-success">
+          <BrandIcon name="check" size={17} />
+          User account verified
+        </span>
+
+        <StatusBadge active={user.isActive} prefix="Account" />
+      </div>
+
+      <div className="flex min-w-0 items-center gap-3">
+        <StaffAvatar name={user.name || "User"} />
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="break-words text-sm font-bold text-ink">
+            {user.name || "Unnamed user"}
+          </p>
+
+          <p className="break-all text-xs text-muted">
+            {user.email || "Email unavailable"}
+          </p>
+
+          <p className="text-xs font-medium text-muted">
+            User #{user.id} · {user.role}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// CREATE / EDIT STAFF PROFILE
 // ============================================================
 
 function StaffForm({ staff, busy, error, onSave, onCancel }) {
@@ -127,11 +375,18 @@ function StaffForm({ staff, busy, error, onSave, onCancel }) {
     return () => lookupController.current?.abort();
   }, []);
 
+  // ==========================================================
+  // VERIFY LINKED USER ACCOUNT
+  // ==========================================================
+
   async function verifyUser() {
+    if (busy || checkingUser) return;
+
     const id = parseInteger(userId);
 
     if (!id) {
       setValidationError("Enter a valid existing user ID.");
+
       return;
     }
 
@@ -177,6 +432,10 @@ function StaffForm({ staff, busy, error, onSave, onCancel }) {
     }
   }
 
+  // ==========================================================
+  // SAVE STAFF PROFILE
+  // ==========================================================
+
   function handleSubmit(event) {
     event.preventDefault();
 
@@ -186,6 +445,7 @@ function StaffForm({ staff, busy, error, onSave, onCancel }) {
 
     if (experienceYears === null) {
       setValidationError("Enter valid years of experience.");
+
       return;
     }
 
@@ -194,168 +454,337 @@ function StaffForm({ staff, busy, error, onSave, onCancel }) {
       (!verifiedUser || Number(verifiedUser.id) !== Number(userId))
     ) {
       setValidationError("Verify the linked user before creating a profile.");
+
       return;
     }
 
     setValidationError("");
 
     void onSave({
-      ...(!editing && { userId: Number(userId) }),
+      ...(!editing && {
+        userId: Number(userId),
+      }),
+
       experienceYears,
-      ...(bio.trim() && { bio: bio.trim() }),
+
+      ...(bio.trim() && {
+        bio: bio.trim(),
+      }),
     });
   }
 
   return (
     <form onSubmit={handleSubmit} className={CARD}>
-      <h2 className="font-display !text-xl !font-extrabold text-ink">
-        {editing ? "Edit staff profile" : "Create staff profile"}
-      </h2>
+      <SectionHeading
+        icon="user"
+        title={editing ? "Edit staff profile" : "Create staff profile"}
+        description={
+          editing
+            ? "Update the professional's information and experience."
+            : "Create a professional profile linked to an existing user account."
+        }
+      />
 
-      <p className="text-sm leading-6 text-muted">
-        {editing
-          ? "Update professional information."
-          : "Create a professional profile linked to an existing user account."}
-      </p>
+      <fieldset
+        disabled={busy || checkingUser}
+        className="flex min-w-0 flex-col gap-6"
+      >
+        {/* Linked user account */}
 
-      <fieldset disabled={busy || checkingUser} className="flex flex-col gap-4">
-        {!editing ? (
-          <>
-            <label className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-ink">
-                Existing user ID *
-              </span>
-
-              <div className="flex flex-wrap gap-2">
-                <input
-                  required
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={userId}
-                  onChange={(event) => {
-                    setUserId(event.target.value);
-                    setVerifiedUser(null);
-                    setValidationError("");
-                  }}
-                  placeholder="Enter user ID"
-                  className={`${FIELD} flex-1`}
-                />
-
-                <button
-                  type="button"
-                  onClick={verifyUser}
-                  className={SECONDARY}
-                >
-                  {checkingUser ? "Checking..." : "Verify user"}
-                </button>
-              </div>
-            </label>
+        <section className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="!text-sm !font-bold !text-ink">
+              Linked user account
+            </h3>
 
             <p className="text-xs leading-5 text-muted">
-              Find the correct account ID in{" "}
-              <Link
-                to="/admin/users"
-                className="font-semibold !text-brand hover:underline"
-              >
-                User management
-              </Link>
-              . The backend determines account eligibility and any required
-              staff role assignment.
-            </p>
-
-            {verifiedUser && (
-              <div className="rounded-xl border border-line bg-brand-soft p-4">
-                <p className="text-sm font-semibold text-brand">
-                  {verifiedUser.name}
-                </p>
-
-                <p className="mt-1 break-all text-xs text-muted">
-                  {verifiedUser.email}
-                </p>
-
-                <p className="mt-2 text-xs text-muted">
-                  User #{verifiedUser.id} · {verifiedUser.role}
-                </p>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="rounded-xl border border-line bg-canvas p-4">
-            <p className="text-xs text-muted">Linked account</p>
-
-            <p className="mt-1 text-sm font-semibold text-ink">
-              {staff.user?.name || `User #${staff.userId}`}
-            </p>
-
-            <p className="mt-1 text-xs text-muted">
-              User #{staff.userId} · Staff #{staff.id}
+              Every professional profile belongs to an existing Blissora user
+              account.
             </p>
           </div>
-        )}
 
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">
-            Years of experience *
-          </span>
+          {!editing ? (
+            <>
+              <div className="flex min-w-0 flex-col gap-2">
+                <label
+                  htmlFor="staff-linked-user-id"
+                  className="text-sm font-semibold text-ink"
+                >
+                  Existing user ID
+                  <span className="ml-1 text-brand-text">*</span>
+                </label>
 
-          <input
-            required
-            type="number"
-            min="0"
-            step="1"
-            value={experience}
-            onChange={(event) => setExperience(event.target.value)}
-            className={FIELD}
-          />
-        </label>
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row">
+                  <input
+                    id="staff-linked-user-id"
+                    required
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={userId}
+                    onChange={(event) => {
+                      setUserId(event.target.value);
+                      setVerifiedUser(null);
+                      setValidationError("");
+                    }}
+                    placeholder="Enter user ID"
+                    className={`${FIELD} flex-1`}
+                  />
 
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">
-            Professional biography
-          </span>
+                  <Button
+                    variant="secondary"
+                    loading={checkingUser}
+                    disabled={busy || checkingUser}
+                    onClick={verifyUser}
+                  >
+                    {!checkingUser && <BrandIcon name="search" size={17} />}
 
-          <textarea
-            rows={5}
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-            placeholder="Describe experience, expertise and professional background..."
-            className={`${FIELD} resize-y`}
-          />
-        </label>
+                    {checkingUser ? "Verifying..." : "Verify user"}
+                  </Button>
+                </div>
+              </div>
 
-        {editing && (
-          <p className="text-xs text-muted">
-            Leaving the biography blank retains the existing value.
-          </p>
-        )}
+              <p className="text-xs leading-6 text-muted">
+                Find the correct account ID in{" "}
+                <Link to="/admin/users" className={TEXT_LINK}>
+                  User management
+                </Link>
+                . The backend determines account eligibility and any required
+                staff role assignment.
+              </p>
+
+              {verifiedUser && <VerifiedUserCard user={verifiedUser} />}
+            </>
+          ) : (
+            <div
+              className="
+                flex min-w-0 items-center gap-4
+                rounded-card border border-line
+                bg-canvas p-4
+              "
+            >
+              <StaffAvatar name={getStaffName(staff)} />
+
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <p className="break-words text-sm font-bold text-ink">
+                  {staff.user?.name || `User #${staff.userId}`}
+                </p>
+
+                <p className="break-all text-xs text-muted">
+                  {staff.user?.email || "Email unavailable"}
+                </p>
+
+                <p className="text-xs text-muted">
+                  User #{staff.userId} · Staff #{staff.id}
+                </p>
+              </div>
+
+              <BrandIcon name="lock" size={19} className="ml-auto text-muted" />
+            </div>
+          )}
+        </section>
+
+        {/* Professional information */}
+
+        <section className="flex min-w-0 flex-col gap-4 border-t border-line pt-5">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="!text-sm !font-bold !text-ink">
+              Professional information
+            </h3>
+
+            <p className="text-xs leading-5 text-muted">
+              Configure the professional's experience and public profile
+              information.
+            </p>
+          </div>
+
+          <label className="flex min-w-0 flex-col gap-2">
+            <span className="text-sm font-semibold text-ink">
+              Years of experience
+              <span className="ml-1 text-brand-text">*</span>
+            </span>
+
+            <input
+              required
+              type="number"
+              min="0"
+              step="1"
+              value={experience}
+              onChange={(event) => {
+                setExperience(event.target.value);
+                setValidationError("");
+              }}
+              placeholder="e.g. 5"
+              className={FIELD}
+            />
+          </label>
+
+          <label className="flex min-w-0 flex-col gap-2">
+            <span className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-ink">
+                Professional biography
+              </span>
+
+              <span className="text-xs text-muted">Optional</span>
+            </span>
+
+            <textarea
+              rows={5}
+              value={bio}
+              onChange={(event) => {
+                setBio(event.target.value);
+                setValidationError("");
+              }}
+              placeholder="Describe experience, expertise and professional background..."
+              className={`${FIELD} resize-y leading-6`}
+            />
+          </label>
+
+          {editing && (
+            <InformationNotice>
+              Leaving the biography blank retains the existing value.
+            </InformationNotice>
+          )}
+        </section>
       </fieldset>
 
-      <ErrorNotice message={validationError || error} />
+      <FormError message={validationError || error} />
 
-      <div className="flex flex-wrap gap-3 border-t border-line pt-4">
-        <button
+      {/* Form actions */}
+
+      <footer className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
+        <Button
           type="submit"
+          loading={busy}
           disabled={busy || checkingUser || (!editing && !verifiedUser)}
-          className={PRIMARY}
         >
+          {!busy && <BrandIcon name="check" size={17} />}
+
           {busy
-            ? "Saving..."
+            ? "Saving profile..."
             : editing
               ? "Save changes"
               : "Create staff profile"}
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-          className={SECONDARY}
-        >
+        <Button variant="secondary" disabled={busy} onClick={onCancel}>
           Cancel
-        </button>
-      </div>
+        </Button>
+      </footer>
     </form>
+  );
+}
+
+// ============================================================
+// SELECTED PROFESSIONAL SUMMARY
+// ============================================================
+
+function ProfessionalSummary({ staff }) {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-wrap items-center
+        justify-between gap-4
+        rounded-card border border-line
+        bg-canvas p-4
+      "
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <StaffAvatar name={getStaffName(staff)} />
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="break-words text-sm font-bold text-ink">
+            {getStaffName(staff)}
+          </p>
+
+          <p className="text-xs text-muted">Staff #{staff.id}</p>
+        </div>
+      </div>
+
+      <StatusBadge active={staff.isActive} prefix="Profile" />
+    </div>
+  );
+}
+
+// ============================================================
+// TREATMENT SELECTION CARD
+// ============================================================
+
+function TreatmentOption({ service, checked, disabled, onChange }) {
+  return (
+    <label
+      className={`
+        flex min-w-0 items-start gap-3
+        rounded-card border p-4
+        transition-colors duration-200
+        motion-reduce:transition-none
+        ${checked ? "border-brand bg-brand-soft" : "border-line bg-canvas"}
+        ${
+          disabled
+            ? "cursor-not-allowed opacity-60"
+            : "cursor-pointer hover:border-brand"
+        }
+      `}
+    >
+      <span className="relative mt-0.5 shrink-0">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+          className="peer sr-only"
+        />
+
+        <span
+          aria-hidden="true"
+          className={`
+            flex h-5 w-5 items-center
+            justify-center rounded-md border
+            peer-focus-visible:ring-2
+            peer-focus-visible:ring-brand
+            peer-focus-visible:ring-offset-2
+            peer-focus-visible:ring-offset-canvas
+            ${
+              checked
+                ? "border-brand bg-brand text-brand-on"
+                : "border-line-strong bg-surface"
+            }
+          `}
+        >
+          {checked && <BrandIcon name="check" size={15} />}
+        </span>
+      </span>
+
+      <span className="flex min-w-0 flex-1 flex-col gap-2">
+        <span className="break-words text-sm font-semibold text-ink">
+          {service.name}
+        </span>
+
+        <span className="text-xs text-muted">
+          {service.category || "Treatment"}
+        </span>
+
+        <span className="text-[11px] text-muted">Service #{service.id}</span>
+
+        {service.isActive === false && (
+          <span
+            className="
+              self-start rounded-full
+              bg-danger-soft px-2.5 py-1
+              text-[11px] font-semibold text-danger
+            "
+          >
+            Inactive treatment
+          </span>
+        )}
+      </span>
+
+      <BrandIcon
+        name="scissors"
+        size={19}
+        className={checked ? "text-brand-text" : "text-muted"}
+      />
+    </label>
   );
 }
 
@@ -373,12 +802,22 @@ function ServiceAssignment({ staff, busy, error, onSave, onCancel }) {
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
+
   const [validationError, setValidationError] = useState("");
 
   const requestKey = `${page}:${attempt}`;
 
   const current = result?.key === requestKey ? result : null;
+
   const services = current?.services || [];
+
+  const originalIds = new Set(
+    (assigned || []).map((service) => String(service.id)),
+  );
+
+  // ==========================================================
+  // LOAD AVAILABLE TREATMENTS
+  // ==========================================================
 
   useEffect(() => {
     const controller = new AbortController();
@@ -386,7 +825,10 @@ function ServiceAssignment({ staff, busy, error, onSave, onCancel }) {
     async function loadServices() {
       try {
         const data = await getAdminServices(
-          { page, limit: PAGE_SIZE },
+          {
+            page,
+            limit: PAGE_SIZE,
+          },
           { signal: controller.signal },
         );
 
@@ -398,15 +840,12 @@ function ServiceAssignment({ staff, busy, error, onSave, onCancel }) {
           throw new Error("Unexpected services response.");
         }
 
-        const total = parseInteger(data?.pagination?.total);
-        const limit = parseInteger(data?.pagination?.limit) || PAGE_SIZE;
+        const pagination = getPagination(data);
 
         setResult({
           key: requestKey,
           services: records,
-          totalPages:
-            parseInteger(data?.pagination?.totalPages) ??
-            (total !== null ? Math.ceil(total / limit) : null),
+          totalPages: pagination.totalPages,
         });
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -423,8 +862,14 @@ function ServiceAssignment({ staff, busy, error, onSave, onCancel }) {
     return () => controller.abort();
   }, [page, requestKey]);
 
+  // ==========================================================
+  // TREATMENT SELECTION
+  // ==========================================================
+
   function toggleService(id) {
-    if (busy) return;
+    if (busy || !assigned) return;
+
+    setValidationError("");
 
     setSelected((previous) => {
       const next = new Set(previous);
@@ -441,12 +886,15 @@ function ServiceAssignment({ staff, busy, error, onSave, onCancel }) {
   }
 
   function handleSave() {
-    if (busy || !assigned || !current || current.error) return;
+    if (busy || !assigned || !current || current.error) {
+      return;
+    }
 
     const serviceIds = [...selected].map(Number);
 
     if (serviceIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
       setValidationError("One or more service IDs are invalid.");
+
       return;
     }
 
@@ -457,235 +905,287 @@ function ServiceAssignment({ staff, busy, error, onSave, onCancel }) {
 
   return (
     <section className={CARD}>
-      <h2 className="font-display !text-xl !font-extrabold text-ink">
-        Assign treatments
-      </h2>
+      <SectionHeading
+        icon="scissors"
+        title="Assign treatments"
+        description={`Select treatments that ${
+          staff.user?.name || "this professional"
+        } is qualified to provide.`}
+      />
 
-      <p className="text-sm leading-6 text-muted">
-        Select treatments that {staff.user?.name || "this professional"} is
-        qualified to provide.
-      </p>
+      <ProfessionalSummary staff={staff} />
 
       {!assigned && (
-        <ErrorNotice message="Existing service assignments are unavailable. Refresh the staff listing before making changes." />
+        <FormError message="Existing service assignments are unavailable. Refresh the staff listing before making changes." />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-soft p-4">
-        <span className="text-sm font-semibold text-brand">
-          {selected.size} treatments selected
-        </span>
+      {/* Assignment counter */}
 
-        <span className="text-xs text-muted">
-          Selections persist across pages
-        </span>
+      <div
+        className="
+          flex flex-wrap items-center
+          justify-between gap-4
+          rounded-card border border-brand/20
+          bg-brand-soft p-4
+        "
+      >
+        <div className="flex min-w-0 items-center gap-4">
+          <span
+            className="
+              flex h-12 w-12 shrink-0
+              items-center justify-center
+              rounded-xl bg-brand
+              text-xl font-extrabold text-brand-on
+            "
+          >
+            {selected.size}
+          </span>
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="text-sm font-bold text-ink">
+              {selected.size === 1
+                ? "Treatment selected"
+                : "Treatments selected"}
+            </p>
+
+            <p className="text-xs text-muted">
+              Selections persist across pages.
+            </p>
+          </div>
+        </div>
+
+        <BrandIcon name="check" size={22} className="text-brand-text" />
       </div>
 
+      {/* Existing assignments */}
+
       {!!assigned?.length && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold text-ink">
+        <div className="flex min-w-0 flex-col gap-3">
+          <h3 className="!text-sm !font-bold !text-ink">
             Previously assigned treatments
+          </h3>
+
+          <p className="text-xs leading-5 text-muted">
+            Select or deselect an existing assignment.
           </p>
 
           <div className="flex flex-wrap gap-2">
-            {assigned.map((service) => (
-              <button
-                key={service.id}
-                type="button"
-                disabled={busy}
-                aria-pressed={selected.has(String(service.id))}
-                onClick={() => toggleService(service.id)}
-                className={`
-                  rounded-full border px-3 py-2 text-xs font-semibold
-                  ${
-                    selected.has(String(service.id))
-                      ? "border-brand bg-brand-soft text-brand"
-                      : "border-line text-muted"
-                  }
-                `}
-              >
-                {selected.has(String(service.id)) ? "✓ " : "+ "}
-                {service.name || `Service #${service.id}`}
-              </button>
-            ))}
+            {assigned.map((service) => {
+              const checked = selected.has(String(service.id));
+
+              return (
+                <button
+                  key={service.id}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={checked}
+                  onClick={() => toggleService(service.id)}
+                  className={`
+                    ${FOCUS}
+                    inline-flex items-center gap-2
+                    rounded-full border px-3 py-2
+                    text-xs font-semibold
+                    transition-colors duration-200
+                    disabled:opacity-50
+                    motion-reduce:transition-none
+                    ${
+                      checked
+                        ? "border-brand bg-brand-soft text-brand-text"
+                        : "border-line bg-canvas text-muted hover:border-brand"
+                    }
+                  `}
+                >
+                  <BrandIcon name={checked ? "check" : "plus"} size={14} />
+
+                  {service.name || `Service #${service.id}`}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {!current ? (
-        <p role="status" className="py-6 text-sm text-muted">
-          Loading treatments...
-        </p>
-      ) : current.error ? (
-        <>
-          <ErrorNotice message={current.error} />
+      {/* Available treatments */}
 
-          <button
-            type="button"
-            onClick={() => setAttempt((value) => value + 1)}
-            className={`${SECONDARY} self-start`}
+      <div className="flex min-w-0 flex-col gap-4 border-t border-line pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="!text-sm !font-bold !text-ink">
+            Available treatments
+          </h3>
+
+          <span className="text-xs text-muted">
+            Select treatments to assign
+          </span>
+        </div>
+
+        {!current ? (
+          <div
+            role="status"
+            aria-label="Loading treatments"
+            className="
+              grid animate-pulse gap-3
+              sm:grid-cols-2 motion-reduce:animate-none
+            "
           >
-            Try again
-          </button>
-        </>
-      ) : (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {services.map((service) => {
-              const checked = selected.has(String(service.id));
+            {Array.from({ length: 6 }, (_, index) => (
+              <div
+                key={index}
+                className="
+                  flex items-start gap-3
+                  rounded-card border border-line
+                  bg-canvas p-4
+                "
+              >
+                <div className="h-5 w-5 shrink-0 rounded bg-secondary" />
 
-              return (
-                <label
-                  key={service.id}
-                  className={`
-                    flex items-start gap-3 rounded-xl border p-4
-                    ${
-                      checked
-                        ? "border-brand-accent bg-brand-soft"
-                        : "border-line bg-surface"
-                    }
-                  `}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={
-                      busy ||
-                      !assigned ||
-                      (service.isActive !== true && !checked)
-                    }
-                    onChange={() => toggleService(service.id)}
-                    className="mt-1 h-4 w-4 shrink-0 accent-brand"
-                  />
-
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="text-sm font-semibold text-ink">
-                      {service.name}
-                    </span>
-
-                    <span className="text-xs text-muted">
-                      {service.category || "Treatment"}
-                    </span>
-
-                    {service.isActive === false && (
-                      <span className="text-xs text-danger">
-                        Inactive treatment
-                      </span>
-                    )}
-                  </span>
-                </label>
-              );
-            })}
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <div className="h-4 w-3/4 rounded bg-line" />
+                  <div className="h-3 w-1/2 rounded bg-secondary" />
+                </div>
+              </div>
+            ))}
           </div>
+        ) : current.error ? (
+          <>
+            <FormError message={current.error} />
 
-          {!services.length && (
-            <p className="text-sm text-muted">
-              No treatments returned for this page.
-            </p>
-          )}
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setAttempt((value) => value + 1)}
+              className="self-start"
+            >
+              Try again
+            </Button>
+          </>
+        ) : (
+          <>
+            {services.length ? (
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                {services.map((service) => {
+                  const id = String(service.id);
 
-          {(page > 1 || current.totalPages > 1) && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={busy || page <= 1}
-                onClick={() => setPage((value) => value - 1)}
-                className={SECONDARY}
+                  const checked = selected.has(id);
+
+                  const disabled =
+                    busy ||
+                    !assigned ||
+                    (service.isActive !== true &&
+                      !checked &&
+                      !originalIds.has(id));
+
+                  return (
+                    <TreatmentOption
+                      key={service.id}
+                      service={service}
+                      checked={checked}
+                      disabled={disabled}
+                      onChange={() => toggleService(service.id)}
+                    />
+                  );
+                })}
+              </div>
+            ) : (
+              <div
+                className="
+                  flex flex-col items-center gap-3
+                  rounded-card border border-dashed
+                  border-line-strong bg-canvas
+                  p-8 text-center
+                "
               >
-                Previous
-              </button>
+                <BrandIcon name="scissors" size={27} className="text-muted" />
 
-              <span className="text-xs text-muted">Page {page}</span>
+                <p className="text-sm text-muted">
+                  No treatments returned for this page.
+                </p>
+              </div>
+            )}
 
-              <button
-                type="button"
-                disabled={
-                  busy ||
-                  current.totalPages === null ||
-                  page >= current.totalPages
-                }
-                onClick={() => setPage((value) => value + 1)}
-                className={SECONDARY}
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </>
-      )}
+            {(page > 1 || current.totalPages > 1) && (
+              <Pagination
+                page={page}
+                totalPages={current.totalPages}
+                disabled={busy}
+                label="Treatment assignment pagination"
+                onChange={setPage}
+              />
+            )}
+          </>
+        )}
+      </div>
 
-      <p className="text-xs leading-5 text-muted">
-        Saving replaces the current service assignments with the selected
+      <InformationNotice title="Assignment behaviour">
+        Saving replaces the current service assignments with your selected
         treatments. Previously assigned treatments remain selected unless you
-        remove them.
-      </p>
+        remove them. Inactive treatments cannot be newly assigned.
+      </InformationNotice>
 
-      <ErrorNotice message={validationError || error} />
+      <FormError message={validationError || error} />
 
-      <div className="flex flex-wrap gap-3 border-t border-line pt-4">
-        <button
-          type="button"
+      <footer className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
+        <Button
+          loading={busy}
           disabled={busy || !assigned || !current || Boolean(current.error)}
           onClick={handleSave}
-          className={PRIMARY}
         >
-          {busy ? "Saving..." : "Save assignments"}
-        </button>
+          {!busy && <BrandIcon name="check" size={17} />}
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-          className={SECONDARY}
-        >
+          {busy ? "Saving assignments..." : "Save assignments"}
+        </Button>
+
+        <Button variant="secondary" disabled={busy} onClick={onCancel}>
           Cancel
-        </button>
-      </div>
+        </Button>
+      </footer>
     </section>
   );
 }
 
 // ============================================================
-// STAFF CARD
+// STAFF PROFILE CARD
 // ============================================================
 
-function StaffCard({ staff, busy, onEdit, onAssign, onStatus }) {
-  const name = staff.user?.name || "Staff member";
-
-  const initials =
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join("") || "S";
+function StaffCard({ staff, disabled, onEdit, onAssign, onStatus }) {
+  const name = getStaffName(staff);
 
   const services = Array.isArray(staff.services) ? staff.services : null;
 
-  return (
-    <article className={CARD}>
-      <div className="flex items-start gap-3">
-        <span
-          className="
-          flex h-14 w-14 shrink-0 items-center
-          justify-center rounded-full bg-brand-soft
-          font-display text-lg font-bold text-brand
-        "
-        >
-          {initials}
-        </span>
+  const experience = parseInteger(staff.experienceYears);
 
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="break-words font-display !text-lg !font-extrabold text-ink">
+  return (
+    <article
+      className={`
+        ${CARD}
+        transition-colors duration-200
+        hover:border-line-strong
+        motion-reduce:transition-none
+      `}
+    >
+      {/* Professional identity */}
+
+      <div className="flex min-w-0 items-start gap-4">
+        <StaffAvatar name={name} large />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span
+            className="
+              text-[10px] font-bold uppercase
+              tracking-[0.12em] text-brand-text
+            "
+          >
+            SALON PROFESSIONAL
+          </span>
+
+          <h2
+            className="
+              break-words font-display
+              !text-xl !font-extrabold
+              !tracking-tight !text-ink
+            "
+          >
             {name}
           </h2>
-
-          <p className="break-all text-xs text-muted">
-            {staff.user?.email || "Email unavailable"}
-          </p>
-
-          {staff.user?.phone && (
-            <p className="text-xs text-muted">{staff.user.phone}</p>
-          )}
 
           <p className="text-xs text-muted">
             Staff #{staff.id} · User #{staff.userId}
@@ -693,32 +1193,135 @@ function StaffCard({ staff, busy, onEdit, onAssign, onStatus }) {
         </div>
       </div>
 
+      {/* Separate account and profile statuses */}
+
       <div className="flex flex-wrap gap-2">
         <StatusBadge active={staff.isActive} prefix="Profile" />
+
         <StatusBadge active={staff.user?.isActive} prefix="Account" />
       </div>
 
-      <div className="rounded-xl border border-line bg-canvas p-4">
-        <p className="text-xs font-medium text-muted">Experience</p>
+      {/* Contact information */}
 
-        <p className="mt-1 text-sm font-bold text-ink">
-          {staff.experienceYears != null
-            ? `${staff.experienceYears} years`
-            : "Not specified"}
+      <div
+        className="
+          flex min-w-0 flex-col gap-3
+          rounded-card border border-line
+          bg-canvas p-4
+        "
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <BrandIcon name="mail" size={18} className="mt-0.5 text-brand-text" />
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-[11px] text-muted">Email address</span>
+
+            <span className="break-all text-xs font-semibold text-ink">
+              {staff.user?.email || "Email unavailable"}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 items-start gap-3 border-t border-line pt-3">
+          <BrandIcon name="user" size={18} className="mt-0.5 text-brand-text" />
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-[11px] text-muted">Phone number</span>
+
+            <span className="break-words text-xs font-semibold text-ink">
+              {staff.user?.phone || "Not provided"}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Experience and treatment count */}
+
+      <div className="grid min-w-0 grid-cols-2 gap-3">
+        <div
+          className="
+            flex min-w-0 flex-col gap-3
+            rounded-card border border-line
+            bg-canvas p-4
+          "
+        >
+          <span
+            className="
+              flex h-9 w-9 items-center
+              justify-center rounded-lg
+              bg-brand-soft text-brand-text
+            "
+          >
+            <BrandIcon name="sparkle" size={19} />
+          </span>
+
+          <span className="text-xs font-medium text-muted">Experience</span>
+
+          <span className="font-display text-2xl font-extrabold tracking-tight text-ink">
+            {experience ?? "—"}
+
+            {experience !== null && (
+              <span className="ml-1 text-xs font-medium text-muted">
+                {experience === 1 ? "year" : "years"}
+              </span>
+            )}
+          </span>
+        </div>
+
+        <div
+          className="
+            flex min-w-0 flex-col gap-3
+            rounded-card border border-line
+            bg-canvas p-4
+          "
+        >
+          <span
+            className="
+              flex h-9 w-9 items-center
+              justify-center rounded-lg
+              bg-brand-soft text-brand-text
+            "
+          >
+            <BrandIcon name="scissors" size={19} />
+          </span>
+
+          <span className="text-xs font-medium text-muted">
+            Assigned treatments
+          </span>
+
+          <span className="font-display text-2xl font-extrabold tracking-tight text-ink">
+            {services?.length ?? "—"}
+          </span>
+        </div>
+      </div>
+
+      {/* Professional biography */}
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3 className="!text-xs !font-bold !text-ink">
+          Professional biography
+        </h3>
+
+        <p className="whitespace-pre-line break-words text-sm leading-6 text-muted">
+          {staff.bio || "No biography provided."}
         </p>
       </div>
 
-      {staff.bio && (
-        <p className="whitespace-pre-line break-words text-sm leading-6 text-muted">
-          {staff.bio}
-        </p>
-      )}
+      {/* Assigned treatments */}
 
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="!text-xs !font-bold text-ink">Assigned treatments</h3>
+      <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="!text-sm !font-bold !text-ink">Assigned treatments</h3>
 
-          <span className="text-xs text-muted">{services?.length ?? "—"}</span>
+          <span
+            className="
+              rounded-full bg-secondary
+              px-2.5 py-1 text-xs
+              font-semibold text-muted
+            "
+          >
+            {services?.length ?? "—"}
+          </span>
         </div>
 
         {services?.length ? (
@@ -726,18 +1329,30 @@ function StaffCard({ staff, busy, onEdit, onAssign, onStatus }) {
             {services.map((service) => (
               <span
                 key={service.id}
-                className="
-                  rounded-full border border-line bg-canvas
-                  px-3 py-1.5 text-xs font-medium text-muted
-                "
+                className={`
+                  inline-flex max-w-full
+                  items-center gap-1.5
+                  rounded-full border px-3 py-1.5
+                  text-xs font-medium
+                  ${
+                    service.isActive === false
+                      ? "border-line bg-secondary text-muted"
+                      : "border-brand/10 bg-brand-soft text-brand-text"
+                  }
+                `}
               >
-                {service.name}
-                {service.isActive === false ? " (inactive)" : ""}
+                <BrandIcon name="scissors" size={12} />
+
+                <span className="min-w-0 break-words">
+                  {service.name || `Service #${service.id}`}
+
+                  {service.isActive === false ? " (inactive)" : ""}
+                </span>
               </span>
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted">
+          <p className="text-xs leading-5 text-muted">
             {services
               ? "No treatments assigned."
               : "Service assignments unavailable."}
@@ -745,39 +1360,51 @@ function StaffCard({ staff, busy, onEdit, onAssign, onStatus }) {
         )}
       </div>
 
-      <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onEdit(staff)}
-          className={SECONDARY}
-        >
-          Edit profile
-        </button>
+      {/* Management actions */}
 
-        <button
-          type="button"
-          disabled={busy || !services}
+      <footer className="mt-auto flex flex-col gap-3 border-t border-line pt-5">
+        <Button
+          disabled={disabled || !services}
           onClick={() => onAssign(staff)}
-          className={PRIMARY}
+          fullWidth
         >
+          <BrandIcon name="scissors" size={17} />
           Assign treatments
-        </button>
+        </Button>
 
-        {typeof staff.isActive === "boolean" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onStatus(staff)}
-            className={`
-              ${SECONDARY}
-              ${staff.isActive ? "!text-danger" : "!text-success"}
-            `}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onEdit(staff)}
+            className="flex-1"
           >
-            {staff.isActive ? "Deactivate" : "Activate"}
-          </button>
-        )}
-      </div>
+            Edit profile
+          </Button>
+
+          {typeof staff.isActive === "boolean" && (
+            <Button
+              variant={staff.isActive ? "danger" : "secondary"}
+              size="sm"
+              disabled={disabled}
+              onClick={() => onStatus(staff)}
+              className={`
+                flex-1
+                ${
+                  !staff.isActive
+                    ? "!border-success/20 !bg-success-soft !text-success hover:!border-success"
+                    : ""
+                }
+              `}
+            >
+              <BrandIcon name={staff.isActive ? "lock" : "check"} size={15} />
+
+              {staff.isActive ? "Deactivate" : "Activate"}
+            </Button>
+          )}
+        </div>
+      </footer>
     </article>
   );
 }
@@ -790,133 +1417,400 @@ function StatusConfirmation({ staff, busy, error, onConfirm, onCancel }) {
   const activating = !staff.isActive;
 
   return (
-    <section className={CARD}>
-      <h2 className="font-display !text-xl !font-extrabold text-ink">
-        {activating ? "Activate staff profile?" : "Deactivate staff profile?"}
-      </h2>
+    <section
+      className={`
+        ${CARD}
+        ${activating ? "!border-success/20" : "!border-danger/20"}
+      `}
+    >
+      <SectionHeading
+        icon={activating ? "check" : "lock"}
+        title={
+          activating ? "Activate staff profile?" : "Deactivate staff profile?"
+        }
+        description={
+          activating
+            ? "Restore this professional's active profile availability."
+            : "Remove this professional from active profile availability."
+        }
+        danger={!activating}
+      />
 
-      <p className="text-sm leading-6 text-muted">
-        {activating ? "Activate" : "Deactivate"} the professional profile of{" "}
-        <strong className="text-ink">
-          {staff.user?.name || `Staff #${staff.id}`}
-        </strong>
-        .
-      </p>
+      <ProfessionalSummary staff={staff} />
 
-      <p className="text-xs leading-5 text-muted">
+      <InformationNotice title="Profile and account access">
         Profile availability and linked user account access are managed
-        separately. Historical appointments are preserved.
-      </p>
+        separately. Historical appointment records will be preserved.
+      </InformationNotice>
 
-      <ErrorNotice message={error} />
+      <FormError message={error} />
 
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
+      <footer className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
+        <Button
+          variant={activating ? "primary" : "danger"}
+          loading={busy}
           disabled={busy}
           onClick={onConfirm}
-          className={activating ? PRIMARY : `${PRIMARY} !bg-danger`}
         >
+          {!busy && (
+            <BrandIcon name={activating ? "check" : "lock"} size={17} />
+          )}
+
           {busy
-            ? "Updating..."
+            ? "Updating profile..."
             : activating
               ? "Confirm activation"
               : "Confirm deactivation"}
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-          className={SECONDARY}
-        >
+        <Button variant="secondary" disabled={busy} onClick={onCancel}>
           Cancel
-        </button>
-      </div>
+        </Button>
+      </footer>
     </section>
   );
 }
 
 // ============================================================
-// FILTERS
+// STAFF FILTERS
 // ============================================================
 
-function StaffFilters({ search, status, busy, onApply }) {
+function StaffFilters({ search, status, disabled, onApply }) {
   const [query, setQuery] = useState(search);
   const [active, setActive] = useState(status);
 
+  const activeCount = Number(Boolean(search)) + Number(Boolean(status));
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (disabled) return;
+
+    onApply(query.trim(), active, 1);
+  }
+
+  function resetFilters() {
+    if (disabled) return;
+
+    setQuery("");
+    setActive("");
+
+    onApply("", "", 1);
+  }
+
   return (
-    <form
-      className={CARD}
-      onSubmit={(event) => {
-        event.preventDefault();
-        onApply(query.trim(), active, 1);
-      }}
-    >
-      <h2 className="!text-sm !font-bold text-ink">Search professionals</h2>
-
-      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">Search</span>
-
-          <input
-            type="search"
-            value={query}
-            disabled={busy}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search staff..."
-            className={FIELD}
-          />
-        </label>
-
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">Profile status</span>
-
-          <select
-            value={active}
-            disabled={busy}
-            onChange={(event) => setActive(event.target.value)}
-            className={FIELD}
+    <form onSubmit={handleSubmit} className={CARD}>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className="
+              flex h-11 w-11 shrink-0
+              items-center justify-center
+              rounded-xl bg-brand-soft text-brand-text
+            "
           >
-            <option value="">All statuses</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </select>
+            <BrandIcon name="search" size={22} />
+          </span>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h2 className="font-display !text-lg !font-extrabold !text-ink">
+              Search professionals
+            </h2>
+
+            <p className="text-xs leading-5 text-muted">
+              Find staff profiles by search query and profile availability.
+            </p>
+          </div>
+        </div>
+
+        {activeCount > 0 && (
+          <span
+            className="
+              rounded-full bg-brand-soft
+              px-3 py-1.5 text-xs
+              font-semibold text-brand-text
+            "
+          >
+            {activeCount} active {activeCount === 1 ? "filter" : "filters"}
+          </span>
+        )}
+      </header>
+
+      <div className="grid min-w-0 gap-4 sm:grid-cols-[2fr_1fr]">
+        {/* Search field */}
+
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className="text-sm font-semibold text-ink">
+            Search professionals
+          </span>
+
+          <span className="relative min-w-0">
+            <BrandIcon
+              name="search"
+              size={18}
+              className="
+                pointer-events-none absolute
+                left-4 top-1/2
+                -translate-y-1/2 text-muted
+              "
+            />
+
+            <input
+              type="search"
+              value={query}
+              disabled={disabled}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search staff..."
+              className={`${FIELD} pl-11`}
+            />
+          </span>
+        </label>
+
+        {/* Profile status */}
+
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className="text-sm font-semibold text-ink">Profile status</span>
+
+          <span className="relative min-w-0">
+            <select
+              value={active}
+              disabled={disabled}
+              onChange={(event) => setActive(event.target.value)}
+              className={`
+                ${FIELD}
+                appearance-none pr-10
+                [&>option]:bg-surface
+                [&>option]:text-ink
+              `}
+            >
+              <option value="">All statuses</option>
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+
+            <span
+              aria-hidden="true"
+              className="
+                pointer-events-none absolute
+                inset-y-0 right-4
+                flex items-center text-muted
+              "
+            >
+              <BrandIcon name="down" size={17} />
+            </span>
+          </span>
         </label>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={busy} className={PRIMARY}>
+      <footer className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
+        <Button type="submit" disabled={disabled}>
+          <BrandIcon name="search" size={17} />
           Apply filters
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setQuery("");
-            setActive("");
-            onApply("", "", 1);
-          }}
-          className={SECONDARY}
-        >
+        <Button variant="secondary" disabled={disabled} onClick={resetFilters}>
           Reset filters
-        </button>
-      </div>
+        </Button>
+      </footer>
     </form>
   );
 }
 
 // ============================================================
-// MAIN PAGE
+// RESULTS TOOLBAR
+// ============================================================
+
+function ResultsToolbar({
+  loading,
+  error,
+  total,
+  count,
+  filtered,
+  disabled,
+  onRefresh,
+  onReset,
+}) {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-wrap items-center
+        justify-between gap-3
+        rounded-card border border-line
+        bg-surface px-4 py-3
+      "
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <BrandIcon name="user" size={20} className="text-brand-text" />
+
+        <p role="status" className="text-sm text-muted">
+          {loading ? (
+            "Loading professionals..."
+          ) : error ? (
+            "Professionals unavailable"
+          ) : (
+            <>
+              <strong className="font-bold text-ink">{total ?? count}</strong>{" "}
+              professionals {total != null ? "found" : "loaded"}
+            </>
+          )}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {filtered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={onReset}
+          >
+            <BrandIcon name="close" size={14} />
+            Clear filters
+          </Button>
+        )}
+
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={loading || disabled}
+          onClick={onRefresh}
+        >
+          <RefreshIcon />
+          Refresh
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// LOADING SKELETON
+// ============================================================
+
+function StaffSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading staff profiles"
+      className="
+        grid min-w-0 animate-pulse gap-5
+        xl:grid-cols-2 motion-reduce:animate-none
+      "
+    >
+      {Array.from({ length: 4 }, (_, index) => (
+        <div key={index} className={CARD}>
+          <div className="flex items-start gap-4">
+            <div className="h-16 w-16 shrink-0 rounded-2xl bg-brand-soft" />
+
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <div className="h-3 w-1/2 rounded bg-secondary" />
+
+              <div className="h-6 w-3/4 rounded bg-line" />
+
+              <div className="h-3 w-1/3 rounded bg-secondary" />
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <div className="h-7 w-24 rounded-full bg-secondary" />
+
+            <div className="h-7 w-24 rounded-full bg-secondary" />
+          </div>
+
+          <div className="h-28 rounded-card bg-secondary" />
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="h-28 rounded-card bg-secondary" />
+
+            <div className="h-28 rounded-card bg-secondary" />
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <div className="h-4 w-1/3 rounded bg-line" />
+
+            <div className="h-3 w-full rounded bg-secondary" />
+
+            <div className="h-3 w-3/4 rounded bg-secondary" />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <div className="h-7 w-24 rounded-full bg-brand-soft" />
+
+            <div className="h-7 w-28 rounded-full bg-brand-soft" />
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-line pt-5">
+            <div className="h-11 rounded-xl bg-brand-soft" />
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="h-9 rounded-xl bg-secondary" />
+
+              <div className="h-9 rounded-xl bg-secondary" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
+
+function EmptyState({ filtered, disabled, onAction }) {
+  return (
+    <div
+      className={`
+        ${CARD}
+        items-center py-14 text-center
+      `}
+    >
+      <span
+        className="
+          flex h-16 w-16 items-center
+          justify-center rounded-2xl
+          bg-brand-soft text-brand-text
+        "
+      >
+        <BrandIcon name="user" size={30} />
+      </span>
+
+      <h2 className="font-display !text-xl !font-extrabold !text-ink">
+        No professionals found
+      </h2>
+
+      <p className="max-w-sm text-sm leading-6 text-muted">
+        {filtered
+          ? "Try adjusting your search or filters."
+          : "Create a staff profile to begin building your Blissora professional team."}
+      </p>
+
+      <Button
+        variant={filtered ? "secondary" : "primary"}
+        disabled={disabled}
+        onClick={onAction}
+      >
+        <BrandIcon name={filtered ? "arrow" : "plus"} size={18} />
+
+        {filtered ? "View all professionals" : "Add professional"}
+      </Button>
+    </div>
+  );
+}
+
+// ============================================================
+// MAIN ADMIN STAFF PAGE
 // ============================================================
 
 export default function AdminStaffPage() {
   const { showToast } = useToast();
+
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
+
   const [panel, setPanel] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -924,9 +1818,14 @@ export default function AdminStaffPage() {
   const actionLock = useRef(false);
   const panelRef = useRef(null);
 
+  // ==========================================================
+  // READ URL FILTERS
+  // ==========================================================
+
   const search = (searchParams.get("search") || "").trim();
 
   const requestedStatus = searchParams.get("isActive") || "";
+
   const status = ["true", "false"].includes(requestedStatus)
     ? requestedStatus
     : "";
@@ -934,14 +1833,26 @@ export default function AdminStaffPage() {
   const page = parseInteger(searchParams.get("page")) || 1;
 
   const filterKey = JSON.stringify([search, status]);
+
   const requestKey = JSON.stringify([filterKey, page, attempt]);
 
   const current = result?.key === requestKey ? result : null;
+
   const activePanel = panel?.key === requestKey ? panel : null;
 
   const loading = !current;
+  const error = current?.error;
+
   const staff = current?.staff || [];
   const pagination = current?.pagination;
+
+  const filtered = Boolean(search || status);
+
+  const controlsDisabled = busy || Boolean(activePanel);
+
+  // ==========================================================
+  // LOAD STAFF PROFILES
+  // ==========================================================
 
   useEffect(() => {
     const controller = new AbortController();
@@ -951,7 +1862,11 @@ export default function AdminStaffPage() {
         const data = await getAdminStaff(
           {
             ...(search && { search }),
-            ...(status !== "" && { isActive: status === "true" }),
+
+            ...(status !== "" && {
+              isActive: status === "true",
+            }),
+
             page,
             limit: PAGE_SIZE,
           },
@@ -966,18 +1881,10 @@ export default function AdminStaffPage() {
           throw new Error("Unexpected staff response.");
         }
 
-        const total = parseInteger(data?.pagination?.total);
-        const limit = parseInteger(data?.pagination?.limit) || PAGE_SIZE;
-
         setResult({
           key: requestKey,
           staff: records,
-          pagination: {
-            total,
-            totalPages:
-              parseInteger(data?.pagination?.totalPages) ??
-              (total !== null ? Math.ceil(total / limit) : null),
-          },
+          pagination: getPagination(data),
         });
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -994,11 +1901,19 @@ export default function AdminStaffPage() {
     return () => controller.abort();
   }, [search, status, page, requestKey]);
 
+  // Scroll to the currently selected editor.
+
   useEffect(() => {
     if (activePanel) {
-      panelRef.current?.scrollIntoView({ block: "nearest" });
+      panelRef.current?.scrollIntoView({
+        block: "nearest",
+      });
     }
   }, [activePanel]);
+
+  // ==========================================================
+  // MANAGEMENT PANEL CONTROLS
+  // ==========================================================
 
   function closePanel() {
     if (actionLock.current) return;
@@ -1008,37 +1923,63 @@ export default function AdminStaffPage() {
   }
 
   function openPanel(type, member = null) {
-    if (actionLock.current) return;
+    if (actionLock.current || activePanel) return;
 
     setActionError("");
-    setPanel({ type, staff: member, key: requestKey });
+
+    setPanel({
+      type,
+      staff: member,
+      key: requestKey,
+    });
   }
 
+  // ==========================================================
+  // FILTER AND PAGINATION CONTROLS
+  // ==========================================================
+
   function updateFilters(nextSearch, nextStatus, nextPage) {
-    if (actionLock.current) return;
+    if (actionLock.current || activePanel) return;
 
     closePanel();
 
     const params = new URLSearchParams();
 
-    if (nextSearch) params.set("search", nextSearch);
-    if (nextStatus) params.set("isActive", nextStatus);
-    if (nextPage > 1) params.set("page", String(nextPage));
+    if (nextSearch) {
+      params.set("search", nextSearch);
+    }
+
+    if (nextStatus) {
+      params.set("isActive", nextStatus);
+    }
+
+    if (nextPage > 1) {
+      params.set("page", String(nextPage));
+    }
 
     setSearchParams(params);
   }
 
+  function resetFilters() {
+    updateFilters("", "", 1);
+  }
+
   function refresh() {
-    if (actionLock.current) return;
+    if (actionLock.current || activePanel) return;
 
     closePanel();
     setAttempt((value) => value + 1);
   }
 
+  // ==========================================================
+  // STAFF MUTATIONS
+  // ==========================================================
+
   async function performAction(action, message) {
     if (actionLock.current) return;
 
     actionLock.current = true;
+
     setBusy(true);
     setActionError("");
 
@@ -1046,7 +1987,11 @@ export default function AdminStaffPage() {
       await action();
 
       showToast(message, "success");
+
       setPanel(null);
+
+      // Reload authoritative staff profile information.
+
       setAttempt((value) => value + 1);
     } catch (error) {
       setActionError(errorMessage(error, "Unable to save staff changes."));
@@ -1093,45 +2038,68 @@ export default function AdminStaffPage() {
     const isActive = !member.isActive;
 
     return performAction(
-      () => updateAdminStaff(member.id, { isActive }),
+      () =>
+        updateAdminStaff(member.id, {
+          isActive,
+        }),
+
       isActive ? "Staff profile activated." : "Staff profile deactivated.",
     );
   }
 
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
-    <section className="flex min-w-0 flex-col gap-6">
+    <section
+      aria-labelledby="admin-staff-title"
+      className="
+        flex min-w-0 flex-col gap-6
+        font-sans text-ink sm:gap-8
+      "
+    >
       {/* Page heading */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1
+
+      <header className="flex flex-wrap items-start justify-between gap-5">
+        <div className="flex min-w-0 flex-col gap-3">
+          <span
             className="
-            font-display !text-3xl !font-extrabold
-            !tracking-headline text-ink
-          "
+              text-[11px] font-bold uppercase
+              tracking-eyebrow text-brand-text
+            "
+          >
+            PROFESSIONAL MANAGEMENT
+          </span>
+
+          <h1
+            id="admin-staff-title"
+            className="
+              font-display !text-3xl
+              !font-extrabold !tracking-headline
+              !text-ink sm:!text-4xl
+            "
           >
             Staff management
+            <span className="text-brand">.</span>
           </h1>
 
-          <p className="max-w-xl text-sm leading-6 text-muted">
+          <p className="max-w-xl text-sm leading-7 text-muted">
             Manage professional profiles, service assignments and staff
             availability within Blissora.
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => openPanel("create")}
-          className={PRIMARY}
-        >
-          <span aria-hidden="true">+</span>
+        <Button disabled={controlsDisabled} onClick={() => openPanel("create")}>
+          <BrandIcon name="plus" size={19} />
           Add professional
-        </button>
+        </Button>
       </header>
 
-      {/* Management panels */}
+      {/* Management forms */}
+
       {activePanel && (
-        <div ref={panelRef} className="scroll-mt-28">
+        <div ref={panelRef} className="min-w-0 scroll-mt-28">
           {activePanel.type === "assign" ? (
             <ServiceAssignment
               key={activePanel.staff.id}
@@ -1162,173 +2130,102 @@ export default function AdminStaffPage() {
         </div>
       )}
 
+      {/* Search and filtering */}
+
       <StaffFilters
         key={filterKey}
         search={search}
         status={status}
-        busy={busy}
+        disabled={controlsDisabled}
         onApply={updateFilters}
       />
 
-      {/* Result summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm text-muted">
-          {loading
-            ? "Loading professionals..."
-            : current.error
-              ? "Professionals unavailable"
-              : pagination?.total != null
-                ? `${pagination.total} professionals found`
-                : `${staff.length} professionals loaded`}
-        </p>
+      {/* Results toolbar */}
 
-        <button
-          type="button"
-          disabled={loading || busy}
-          onClick={refresh}
-          className={SECONDARY}
-        >
-          Refresh
-        </button>
+      <ResultsToolbar
+        loading={loading}
+        error={error}
+        total={pagination?.total}
+        count={staff.length}
+        filtered={filtered}
+        disabled={controlsDisabled}
+        onRefresh={refresh}
+        onReset={resetFilters}
+      />
+
+      {/* Staff profiles */}
+
+      <div aria-busy={loading} className="min-w-0">
+        {loading ? (
+          <StaffSkeleton />
+        ) : error ? (
+          <div className={CARD}>
+            <h2 className="font-display !text-lg !font-extrabold !text-ink">
+              Professional profiles unavailable
+            </h2>
+
+            <FormError message={error} />
+
+            <Button
+              variant="secondary"
+              disabled={controlsDisabled}
+              onClick={refresh}
+              className="self-start"
+            >
+              <RefreshIcon />
+              Try again
+            </Button>
+          </div>
+        ) : staff.length ? (
+          <div className="grid min-w-0 gap-5 xl:grid-cols-2">
+            {staff.map((member) => (
+              <StaffCard
+                key={member.id}
+                staff={member}
+                disabled={controlsDisabled}
+                onEdit={(record) => openPanel("edit", record)}
+                onAssign={(record) => openPanel("assign", record)}
+                onStatus={(record) => openPanel("status", record)}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            filtered={filtered || page > 1}
+            disabled={controlsDisabled}
+            onAction={() =>
+              filtered || page > 1 ? resetFilters() : openPanel("create")
+            }
+          />
+        )}
       </div>
 
-      {/* Staff listing */}
-      {loading ? (
-        <div
-          role="status"
-          aria-label="Loading staff profiles"
-          className="grid animate-pulse gap-4 xl:grid-cols-2 motion-reduce:animate-none"
-        >
-          {[0, 1, 2, 3].map((index) => (
-            <div key={index} className={CARD}>
-              <div className="h-14 w-14 rounded-full bg-brand-soft" />
-              <div className="h-5 w-2/3 rounded bg-line" />
-              <div className="h-4 w-1/2 rounded bg-line" />
-              <div className="h-24 rounded-xl bg-canvas" />
-            </div>
-          ))}
-        </div>
-      ) : current.error ? (
-        <div className={CARD}>
-          <ErrorNotice message={current.error} />
+      {/* Server-driven pagination */}
 
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={busy}
-            className={`${SECONDARY} self-start`}
-          >
-            Try again
-          </button>
-        </div>
-      ) : staff.length ? (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {staff.map((member) => (
-            <StaffCard
-              key={member.id}
-              staff={member}
-              busy={busy}
-              onEdit={(record) => openPanel("edit", record)}
-              onAssign={(record) => openPanel("assign", record)}
-              onStatus={(record) => openPanel("status", record)}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className={`${CARD} items-center py-12 text-center`}>
-          <span
-            className="
-            flex h-14 w-14 items-center justify-center
-            rounded-2xl bg-brand-soft text-brand
-          "
-          >
-            <BrandIcon name="user" size={26} />
-          </span>
-
-          <h2 className="font-display !text-xl !font-extrabold text-ink">
-            No professionals found
-          </h2>
-
-          <p className="text-sm text-muted">
-            {search || status || page > 1
-              ? "Try adjusting your search or filters."
-              : "Create a staff profile to build your professional team."}
-          </p>
-
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              search || status || page > 1
-                ? updateFilters("", "", 1)
-                : openPanel("create")
-            }
-            className={PRIMARY}
-          >
-            {search || status || page > 1
-              ? "View all professionals"
-              : "Add professional"}
-          </button>
-        </div>
+      {!loading && !error && (page > 1 || pagination?.totalPages > 1) && (
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          disabled={controlsDisabled}
+          label="Staff pagination"
+          onChange={(nextPage) => updateFilters(search, status, nextPage)}
+        />
       )}
 
-      {/* Pagination */}
-      {!loading &&
-        !current.error &&
-        (page > 1 || pagination?.totalPages > 1) && (
-          <nav
-            aria-label="Staff pagination"
-            className={`${CARD} !flex-row flex-wrap items-center justify-between`}
-          >
-            <button
-              type="button"
-              disabled={busy || page <= 1}
-              onClick={() => updateFilters(search, status, page - 1)}
-              className={SECONDARY}
-            >
-              Previous
-            </button>
+      {/* Account management information */}
 
-            <span className="text-sm text-muted">
-              Page {page}
-              {pagination.totalPages !== null &&
-                ` of ${Math.max(1, pagination.totalPages)}`}
-            </span>
-
-            <button
-              type="button"
-              disabled={
-                busy ||
-                pagination.totalPages === null ||
-                page >= pagination.totalPages
-              }
-              onClick={() => updateFilters(search, status, page + 1)}
-              className={SECONDARY}
-            >
-              Next
-              <BrandIcon name="arrow" size={16} />
-            </button>
-          </nav>
-        )}
-
-      {/* Account management notice */}
-      <div className="flex items-start gap-3 rounded-xl bg-brand-soft p-4">
-        <span className="shrink-0 text-brand">
-          <BrandIcon name="info" size={18} />
-        </span>
-
-        <p className="text-xs leading-5 text-muted">
-          Staff profiles and user accounts have separate statuses. Manage
-          account access through{" "}
-          <Link
-            to="/admin/users?role=STAFF"
-            className="font-semibold !text-brand hover:underline"
-          >
-            User management
-          </Link>
-          .
-        </p>
-      </div>
+      <InformationNotice title="Profile and account management">
+        Staff profiles and user accounts have separate statuses. Manage account
+        access through{" "}
+        <Link to="/admin/users?role=STAFF" className={TEXT_LINK}>
+          User management
+        </Link>
+        . Configure working schedules and leave periods through{" "}
+        <Link to="/admin/scheduling" className={TEXT_LINK}>
+          Scheduling management
+        </Link>
+        .
+      </InformationNotice>
     </section>
   );
 }

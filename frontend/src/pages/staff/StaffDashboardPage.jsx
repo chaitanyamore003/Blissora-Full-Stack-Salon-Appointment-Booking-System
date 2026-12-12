@@ -7,6 +7,8 @@ import { getStaffAppointments } from "../../api/staffWorkspace.api";
 import { getErrorInfo } from "../../api/client.api";
 
 import BrandIcon from "../../components/brand/BrandIcon";
+import Button from "../../components/shared/Button";
+import FormError from "../../components/auth/FormError";
 
 import {
   formatBookingDate,
@@ -14,31 +16,38 @@ import {
   formatDuration,
 } from "../../utils/booking";
 
+// ============================================================
+// STYLES
+// ============================================================
+
 const CARD = `
-  flex min-w-0 flex-col gap-4 rounded-card
-  border border-line bg-surface p-5 shadow-soft
+  flex min-w-0 flex-col gap-5
+  rounded-panel border border-line
+  bg-surface p-5 text-ink
+  shadow-card sm:p-6
 `;
 
 const FOCUS = `
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
 `;
 
-const PRIMARY = `
+const TEXT_LINK = `
   ${FOCUS}
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl bg-brand px-5 py-3
-  text-sm font-semibold !text-white
-  transition-colors hover:bg-brand-hover
+  inline-flex items-center gap-2
+  rounded-lg px-2 py-2
+  text-xs font-semibold !text-brand-text
+  transition-colors duration-200
+  hover:bg-brand-soft
+  motion-reduce:transition-none
 `;
 
-const SECONDARY = `
-  ${FOCUS}
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl border border-line bg-surface
-  px-4 py-2.5 text-sm font-semibold !text-ink
-  transition-colors hover:border-brand-accent
-  hover:bg-brand-soft disabled:opacity-50
+const STAT_GRID = `
+  grid min-w-0 grid-cols-1 gap-4
+  min-[420px]:grid-cols-2 xl:grid-cols-4
 `;
 
 const SALON_DATE_FORMAT = new Intl.DateTimeFormat("en-IN", {
@@ -48,10 +57,38 @@ const SALON_DATE_FORMAT = new Intl.DateTimeFormat("en-IN", {
   year: "numeric",
 });
 
+const NUMBER_FORMAT = new Intl.NumberFormat("en-IN");
+
+const QUICK_ACTIONS = [
+  {
+    to: "/staff/appointments",
+    icon: "calendar",
+    title: "Manage appointments",
+    description:
+      "View assigned bookings and update eligible appointment statuses.",
+    action: "View appointments",
+  },
+  {
+    to: "/staff/reviews",
+    icon: "heart",
+    title: "Customer reviews",
+    description: "Explore ratings and feedback submitted by your customers.",
+    action: "View reviews",
+  },
+];
+
+// ============================================================
+// HELPERS
+// ============================================================
+
 function getDateKey(value) {
+  if (value == null) return null;
+
   const date = new Date(value);
 
-  return Number.isNaN(date.getTime()) ? null : SALON_DATE_FORMAT.format(date);
+  return Number.isFinite(date.getTime())
+    ? SALON_DATE_FORMAT.format(date)
+    : null;
 }
 
 function getCustomerName(appointment) {
@@ -63,135 +100,613 @@ function getCustomerName(appointment) {
   );
 }
 
-function StatCard({ label, value, description, icon }) {
+function getServiceName(appointment) {
   return (
-    <article className={CARD}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-muted">{label}</span>
+    appointment.serviceName || appointment.service?.name || "Salon appointment"
+  );
+}
 
+function getAppointmentPath(appointment) {
+  return `/staff/appointments/${encodeURIComponent(appointment.id)}`;
+}
+
+function getReportedTotal(pagination, loadedCount) {
+  const value = pagination?.total;
+
+  if (value == null || String(value).trim() === "") {
+    return null;
+  }
+
+  const total = Number(value);
+
+  return Number.isSafeInteger(total) && total >= loadedCount ? total : null;
+}
+
+function errorMessage(error, fallback) {
+  return (
+    (error?.response ? getErrorInfo(error).message : error?.message) || fallback
+  );
+}
+
+// ============================================================
+// REFRESH ICON
+// ============================================================
+
+function RefreshIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0"
+    >
+      <path d="M20 11a8 8 0 1 0-2 6" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  );
+}
+
+// ============================================================
+// DASHBOARD HEADER
+// ============================================================
+
+function DashboardHeader({ firstName, now, loading, onRefresh }) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-5">
+      <div className="flex min-w-0 flex-col gap-3">
         <span
-          aria-hidden="true"
           className="
-            flex h-10 w-10 shrink-0 items-center
-            justify-center rounded-xl bg-brand-soft text-brand
+            text-[11px] font-bold uppercase
+            tracking-eyebrow text-brand-text
           "
         >
-          <BrandIcon name={icon} size={20} />
+          PROFESSIONAL WORKSPACE
+        </span>
+
+        <h1
+          id="staff-dashboard-title"
+          className="
+            break-words font-display
+            !text-3xl !font-extrabold
+            !tracking-headline !text-ink
+            sm:!text-4xl
+          "
+        >
+          {firstName ? `Hello, ${firstName}` : "Staff dashboard"}
+
+          <span className="text-brand">.</span>
+        </h1>
+
+        <p className="max-w-xl text-sm leading-7 text-muted">
+          Here's an overview of your assigned appointments, upcoming visits and
+          appointments requiring your attention.
+        </p>
+
+        <span
+          className="
+            inline-flex self-start items-center gap-2
+            rounded-full border border-line
+            bg-surface px-3.5 py-2
+            text-xs font-medium text-muted
+          "
+        >
+          <BrandIcon name="calendar" size={16} className="text-brand-text" />
+
+          {formatBookingDate(new Date(now).toISOString())}
+
+          {" · IST"}
         </span>
       </div>
 
-      <p
-        className="
-        font-display !text-3xl !font-extrabold
-        !tracking-headline tabular-nums text-ink
-      "
-      >
-        {value}
-      </p>
+      <Button variant="secondary" disabled={loading} onClick={onRefresh}>
+        <RefreshIcon />
+        Refresh dashboard
+      </Button>
+    </header>
+  );
+}
 
-      <p className="text-xs leading-5 text-muted">{description}</p>
+// ============================================================
+// STATISTIC CARD
+// ============================================================
+
+function StatCard({ label, value, description, icon, tone = "brand" }) {
+  const tones = {
+    brand: "bg-brand-soft text-brand-text",
+    success: "bg-success-soft text-success",
+    warning: "bg-warning-soft text-warning",
+    neutral: "bg-secondary text-muted",
+  };
+
+  return (
+    <article
+      className={`
+        ${CARD}
+        gap-4 transition-colors duration-200
+        hover:border-line-strong
+        motion-reduce:transition-none
+      `}
+    >
+      {/* Statistic icon */}
+
+      <div className="flex items-start justify-between gap-3">
+        <span
+          className={`
+            flex h-11 w-11 shrink-0
+            items-center justify-center rounded-xl
+            ${tones[tone] || tones.brand}
+          `}
+        >
+          <BrandIcon name={icon} size={22} />
+        </span>
+
+        <span
+          className="
+            rounded-full bg-secondary
+            px-2.5 py-1 text-[10px]
+            font-medium text-muted
+          "
+        >
+          Appointments
+        </span>
+      </div>
+
+      {/* Statistic value */}
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <p className="text-xs font-medium leading-5 text-muted">{label}</p>
+
+        <p
+          className={`
+            break-words font-display
+            !text-3xl !font-extrabold
+            !tracking-tight tabular-nums
+            ${tone === "warning" && value > 0 ? "!text-warning" : "!text-ink"}
+          `}
+        >
+          {NUMBER_FORMAT.format(value)}
+        </p>
+      </div>
+
+      <p className="mt-auto border-t border-line pt-3 text-xs leading-5 text-muted">
+        {description}
+      </p>
     </article>
   );
 }
 
+// ============================================================
+// DASHBOARD STATISTICS
+// ============================================================
+
+function DashboardStatistics({
+  total,
+  loadedCount,
+  reportedTotal,
+  todayCount,
+  upcomingCount,
+  readyCount,
+}) {
+  const stats = [
+    {
+      label: "Assigned appointments",
+      value: total,
+      description:
+        reportedTotal !== null
+          ? "Total assigned appointments"
+          : "Appointments currently loaded",
+      icon: "grid",
+      tone: "brand",
+    },
+    {
+      label: "Today's confirmed",
+      value: todayCount,
+      description: "Confirmed visits scheduled today",
+      icon: "calendar",
+      tone: "success",
+    },
+    {
+      label: "Upcoming visits",
+      value: upcomingCount,
+      description: "Future confirmed appointments",
+      icon: "clock",
+      tone: "brand",
+    },
+    {
+      label: "Ready to update",
+      value: readyCount,
+      description: "Scheduled service time has ended",
+      icon: "check",
+      tone: "warning",
+    },
+  ];
+
+  const partialResults = reportedTotal !== null && reportedTotal > loadedCount;
+
+  return (
+    <section
+      aria-labelledby="staff-overview-title"
+      className="flex min-w-0 flex-col gap-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="staff-overview-title"
+          className="
+            font-display !text-lg
+            !font-extrabold !text-ink
+          "
+        >
+          Appointment overview
+        </h2>
+
+        <span className="text-xs font-medium text-muted">
+          Your assigned bookings
+        </span>
+      </div>
+
+      <div className={STAT_GRID}>
+        {stats.map((stat) => (
+          <StatCard key={stat.label} {...stat} />
+        ))}
+      </div>
+
+      {/* Statistics scope */}
+
+      <div
+        className="
+          flex min-w-0 items-start gap-3
+          rounded-xl border border-line
+          bg-surface p-4
+        "
+      >
+        <BrandIcon
+          name="info"
+          size={18}
+          className="mt-0.5 shrink-0 text-brand-text"
+        />
+
+        <p className="text-xs leading-6 text-muted">
+          {partialResults ? (
+            <>
+              Showing statistics from{" "}
+              <strong className="font-semibold text-ink">
+                {loadedCount} of {reportedTotal}
+              </strong>{" "}
+              assigned appointments. Today's, upcoming and status update counts
+              reflect the currently loaded records.
+            </>
+          ) : (
+            <>
+              Today's visits, upcoming visits and status update counts are
+              calculated from the appointments returned by the current API
+              request.
+            </>
+          )}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+// ============================================================
+// APPOINTMENT STATUS
+// ============================================================
+
+function DashboardAppointmentStatus({ ready }) {
+  return (
+    <span
+      className={`
+        inline-flex items-center gap-1.5
+        whitespace-nowrap rounded-full
+        px-3 py-1.5 text-[11px] font-semibold
+        ${
+          ready
+            ? "bg-warning-soft text-warning"
+            : "bg-success-soft text-success"
+        }
+      `}
+    >
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 rounded-full bg-current"
+      />
+
+      {ready ? "Ready to update" : "Confirmed"}
+    </span>
+  );
+}
+
+// ============================================================
+// APPOINTMENT ROW
+// ============================================================
+
 function AppointmentRow({ appointment, ready = false }) {
   return (
     <Link
-      to={`/staff/appointments/${encodeURIComponent(appointment.id)}`}
+      to={getAppointmentPath(appointment)}
+      aria-label={`View appointment ${appointment.id}: ${getServiceName(
+        appointment,
+      )}`}
       className={`
         ${FOCUS}
-        group flex min-w-0 flex-wrap items-center
-        justify-between gap-4 rounded-xl border
-        border-line bg-surface p-4
-        transition-colors hover:border-brand-accent
+        group flex min-w-0 flex-col gap-4
+        rounded-card border border-line
+        bg-canvas p-4
+        transition-colors duration-200
+        hover:border-brand
         hover:bg-brand-soft/40
+        motion-reduce:transition-none
       `}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <span
-          aria-hidden="true"
+      {/* Appointment identity */}
+
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span
+            className="
+              flex h-12 w-12 shrink-0
+              items-center justify-center
+              rounded-xl bg-brand-soft
+              text-brand-text
+              transition-colors duration-200
+              group-hover:bg-brand
+              group-hover:text-brand-on
+              motion-reduce:transition-none
+            "
+          >
+            <BrandIcon name="scissors" size={23} />
+          </span>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[11px] font-semibold text-brand-text">
+              Appointment #{appointment.id}
+            </span>
+
+            <p
+              className="
+                break-words text-sm font-bold
+                leading-5 text-ink
+              "
+            >
+              {getServiceName(appointment)}
+            </p>
+
+            <span className="flex items-start gap-1.5 text-xs text-muted">
+              <BrandIcon name="user" size={14} className="mt-0.5" />
+
+              <span className="min-w-0 break-words">
+                {getCustomerName(appointment)}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        <BrandIcon
+          name="chevron"
+          size={18}
           className="
-            flex h-11 w-11 shrink-0 items-center
-            justify-center rounded-xl bg-brand-soft text-brand
+            mt-1 shrink-0 text-muted
+            transition-transform duration-200
+            group-hover:translate-x-1
+            group-hover:text-brand-text
+            motion-reduce:transition-none
+            motion-reduce:transform-none
           "
-        >
-          <BrandIcon name="scissors" size={21} />
-        </span>
+        />
+      </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="break-words text-sm font-bold text-ink">
-            {appointment.serviceName || "Salon appointment"}
-          </p>
+      {/* Appointment schedule */}
 
-          <p className="text-xs text-muted">{getCustomerName(appointment)}</p>
+      <div
+        className="
+          grid min-w-0 gap-3
+          rounded-xl border border-line
+          bg-surface p-3.5
+          sm:grid-cols-2
+        "
+      >
+        <div className="flex min-w-0 items-start gap-2.5">
+          <BrandIcon
+            name="calendar"
+            size={17}
+            className="mt-0.5 text-brand-text"
+          />
 
-          <p className="text-xs leading-5 text-muted">
-            {formatBookingDate(appointment.startDateTime)}
-            {" · "}
-            {formatSlotRange(
-              appointment.startDateTime,
-              appointment.endDateTime,
-            )}
-          </p>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-[11px] text-muted">Appointment date</span>
 
-          <p className="text-xs text-muted">
-            {formatDuration(appointment.durationMinutes)}
-          </p>
+            <span className="text-xs font-semibold leading-5 text-ink">
+              {formatBookingDate(appointment.startDateTime)}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 items-start gap-2.5">
+          <BrandIcon
+            name="clock"
+            size={17}
+            className="mt-0.5 text-brand-text"
+          />
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-[11px] text-muted">Scheduled time (IST)</span>
+
+            <span className="text-xs font-semibold leading-5 text-ink">
+              {formatSlotRange(
+                appointment.startDateTime,
+                appointment.endDateTime,
+              )}
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
-        <span
-          className={[
-            "rounded-full px-3 py-1.5 text-xs font-semibold",
-            ready
-              ? "bg-warning-soft text-warning"
-              : "bg-success-soft text-success",
-          ].join(" ")}
-        >
-          {ready ? "Ready to update" : "Confirmed"}
-        </span>
+      {/* Appointment status and duration */}
 
-        <BrandIcon name="chevron" size={17} />
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <DashboardAppointmentStatus ready={ready} />
+
+        <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
+          <BrandIcon name="clock" size={14} />
+
+          {formatDuration(appointment.durationMinutes)}
+        </span>
       </div>
+
+      {/* Management action hint */}
+
+      {ready && (
+        <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+          <span className="text-xs font-semibold text-brand-text">
+            Record appointment outcome
+          </span>
+
+          <BrandIcon name="arrow" size={16} className="text-brand-text" />
+        </div>
+      )}
     </Link>
   );
 }
+
+// ============================================================
+// APPOINTMENT EMPTY STATE
+// ============================================================
+
+function AppointmentEmptyState({ ready, message }) {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col items-center gap-3
+        rounded-card border border-dashed
+        border-line-strong bg-canvas
+        px-5 py-9 text-center
+      "
+    >
+      <span
+        className={`
+          flex h-14 w-14 items-center
+          justify-center rounded-2xl
+          ${
+            ready
+              ? "bg-success-soft text-success"
+              : "bg-brand-soft text-brand-text"
+          }
+        `}
+      >
+        <BrandIcon name={ready ? "check" : "calendar"} size={27} />
+      </span>
+
+      <h3
+        className="
+          font-display !text-base
+          !font-bold !text-ink
+        "
+      >
+        {ready ? "No pending status updates" : "No upcoming appointments"}
+      </h3>
+
+      <p className="max-w-sm text-xs leading-6 text-muted">{message}</p>
+    </div>
+  );
+}
+
+// ============================================================
+// APPOINTMENT SECTION
+// ============================================================
 
 function AppointmentSection({
   title,
   description,
   appointments,
+  totalCount,
   emptyMessage,
   ready = false,
 }) {
   return (
     <section className={CARD}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1.5">
-          <h2 className="font-display !text-lg !font-extrabold text-ink">
-            {title}
-          </h2>
+      {/* Section heading */}
 
-          <p className="text-xs leading-5 text-muted">{description}</p>
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className={`
+              flex h-11 w-11 shrink-0
+              items-center justify-center
+              rounded-xl
+              ${
+                ready && totalCount > 0
+                  ? "bg-warning-soft text-warning"
+                  : "bg-brand-soft text-brand-text"
+              }
+            `}
+          >
+            <BrandIcon name={ready ? "clock" : "calendar"} size={22} />
+          </span>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h2
+              className="
+                font-display !text-lg
+                !font-extrabold !text-ink
+              "
+            >
+              {title}
+            </h2>
+
+            <p className="text-xs leading-5 text-muted">{description}</p>
+          </div>
         </div>
 
-        <Link
-          to="/staff/appointments"
-          className="
-            inline-flex items-center gap-2 rounded-lg
-            px-2 py-2 text-xs font-semibold !text-brand
-            hover:bg-brand-soft focus-visible:ring-2
-            focus-visible:ring-brand
-          "
-        >
+        <Link to="/staff/appointments" className={TEXT_LINK}>
           View all
           <BrandIcon name="arrow" size={16} />
         </Link>
       </header>
 
+      {/* Attention notice */}
+
+      {ready && totalCount > 0 && (
+        <div
+          className="
+            flex min-w-0 items-start gap-3
+            rounded-xl border border-warning/20
+            bg-warning-soft p-4
+          "
+        >
+          <BrandIcon
+            name="info"
+            size={19}
+            className="mt-0.5 shrink-0 text-warning"
+          />
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="text-xs font-bold text-warning">
+              {totalCount}{" "}
+              {totalCount === 1
+                ? "appointment requires"
+                : "appointments require"}{" "}
+              attention
+            </p>
+
+            <p className="text-xs leading-5 text-muted">
+              Review these appointments and mark them as completed or no-show,
+              as appropriate.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Appointment listing */}
+
       {appointments.length ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           {appointments.map((appointment) => (
             <AppointmentRow
               key={appointment.id}
@@ -201,49 +716,304 @@ function AppointmentSection({
           ))}
         </div>
       ) : (
-        <div
+        <AppointmentEmptyState ready={ready} message={emptyMessage} />
+      )}
+
+      {/* Listing summary */}
+
+      {appointments.length > 0 && (
+        <footer
           className="
-          rounded-xl border border-dashed border-line
-          bg-canvas p-6 text-center
-        "
+            flex flex-wrap items-center
+            justify-between gap-3
+            border-t border-line pt-4
+          "
         >
-          <p className="text-sm leading-6 text-muted">{emptyMessage}</p>
-        </div>
+          <p className="text-xs tabular-nums text-muted">
+            Showing {appointments.length} of {totalCount}{" "}
+            {totalCount === 1 ? "appointment" : "appointments"} in loaded
+            results
+          </p>
+
+          {totalCount > appointments.length && (
+            <Link to="/staff/appointments" className={TEXT_LINK}>
+              See more
+              <BrandIcon name="arrow" size={15} />
+            </Link>
+          )}
+        </footer>
       )}
     </section>
   );
 }
+
+// ============================================================
+// QUICK ACTION CARD
+// ============================================================
+
+function QuickActionCard({ action }) {
+  return (
+    <Link
+      to={action.to}
+      className={`
+        ${CARD}
+        ${FOCUS}
+        group transition-colors duration-200
+        hover:border-brand
+        hover:bg-brand-soft/30
+        motion-reduce:transition-none
+      `}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <span
+          className="
+            flex h-12 w-12 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft
+            text-brand-text
+            transition-colors duration-200
+            group-hover:bg-brand
+            group-hover:text-brand-on
+            motion-reduce:transition-none
+          "
+        >
+          <BrandIcon name={action.icon} size={24} />
+        </span>
+
+        <span
+          className="
+            flex h-8 w-8 shrink-0
+            items-center justify-center
+            rounded-full border border-line
+            bg-canvas text-muted
+            transition-colors duration-200
+            group-hover:border-brand
+            group-hover:text-brand-text
+            motion-reduce:transition-none
+          "
+        >
+          <BrandIcon name="diagonal" size={16} />
+        </span>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3
+          className="
+            font-display !text-base
+            !font-extrabold !text-ink
+          "
+        >
+          {action.title}
+        </h3>
+
+        <p className="text-sm leading-6 text-muted">{action.description}</p>
+      </div>
+
+      <div className="mt-auto border-t border-line pt-4">
+        <span
+          className="
+            flex items-center gap-2
+            text-xs font-semibold text-brand-text
+          "
+        >
+          {action.action}
+
+          <BrandIcon
+            name="arrow"
+            size={16}
+            className="
+              transition-transform duration-200
+              group-hover:translate-x-1
+              motion-reduce:transition-none
+              motion-reduce:transform-none
+            "
+          />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+// ============================================================
+// WORKSPACE SHORTCUTS
+// ============================================================
+
+function QuickActions() {
+  return (
+    <section
+      aria-labelledby="staff-quick-actions-title"
+      className="flex min-w-0 flex-col gap-4"
+    >
+      <div className="flex flex-col gap-1.5">
+        <h2
+          id="staff-quick-actions-title"
+          className="
+            font-display !text-lg
+            !font-extrabold !text-ink
+          "
+        >
+          Quick actions
+        </h2>
+
+        <p className="text-xs leading-5 text-muted">
+          Quickly access your professional workspace.
+        </p>
+      </div>
+
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        {QUICK_ACTIONS.map((action) => (
+          <QuickActionCard key={action.to} action={action} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ============================================================
+// WORKSPACE INFORMATION
+// ============================================================
+
+function WorkspaceNotice() {
+  return (
+    <aside
+      className="
+        flex min-w-0 items-start gap-3
+        rounded-card border border-brand/10
+        bg-brand-soft p-4 sm:p-5
+      "
+    >
+      <BrandIcon
+        name="info"
+        size={20}
+        className="mt-0.5 shrink-0 text-brand-text"
+      />
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="text-xs font-bold text-brand-text">
+          Appointment management
+        </p>
+
+        <p className="text-xs leading-6 text-muted">
+          All appointment times are displayed in Indian Standard Time (IST).
+          Completion and no-show actions become available after the scheduled
+          service end time. Only your assigned appointments are accessible in
+          this workspace.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+// ============================================================
+// APPOINTMENT LOADING SKELETON
+// ============================================================
+
+function AppointmentSkeleton() {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-line
+        bg-canvas p-4
+      "
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="h-12 w-12 shrink-0 rounded-xl bg-brand-soft" />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="h-3 w-1/3 rounded bg-secondary" />
+
+          <div className="h-5 w-3/4 rounded bg-line" />
+
+          <div className="h-3 w-1/2 rounded bg-secondary" />
+        </div>
+      </div>
+
+      <div className="grid gap-4 rounded-xl bg-surface p-4 sm:grid-cols-2">
+        {[0, 1].map((index) => (
+          <div key={index} className="flex min-w-0 flex-col gap-2">
+            <div className="h-3 w-2/3 rounded bg-secondary" />
+
+            <div className="h-4 w-3/4 rounded bg-line" />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-7 w-24 rounded-full bg-brand-soft" />
+
+        <div className="h-3 w-16 rounded bg-secondary" />
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// DASHBOARD LOADING STATE
+// ============================================================
 
 function DashboardSkeleton() {
   return (
     <div
       role="status"
       aria-label="Loading staff dashboard"
-      className="flex flex-col gap-5"
-    >
-      <div
-        className="
-        grid animate-pulse grid-cols-2 gap-4
-        xl:grid-cols-4 motion-reduce:animate-none
+      className="
+        flex min-w-0 animate-pulse
+        flex-col gap-6
+        motion-reduce:animate-none
       "
-      >
-        {[0, 1, 2, 3].map((index) => (
+    >
+      {/* Statistics skeleton */}
+
+      <div className="h-5 w-44 rounded-lg bg-line" />
+
+      <div className={STAT_GRID}>
+        {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className={CARD}>
-            <div className="h-4 w-2/3 rounded bg-line" />
-            <div className="h-9 w-16 rounded bg-brand-soft" />
-            <div className="h-3 w-full rounded bg-line" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="h-11 w-11 shrink-0 rounded-xl bg-brand-soft" />
+
+              <div className="h-6 w-20 rounded-full bg-secondary" />
+            </div>
+
+            <div className="h-3 w-3/4 rounded bg-line" />
+
+            <div className="h-9 w-1/2 rounded-lg bg-secondary" />
+
+            <div className="border-t border-line pt-3">
+              <div className="h-3 w-full rounded bg-secondary" />
+            </div>
           </div>
         ))}
       </div>
 
-      <div className={`${CARD} animate-pulse motion-reduce:animate-none`}>
-        <div className="h-6 w-40 rounded bg-line" />
-        <div className="h-24 rounded-xl bg-brand-soft" />
-        <div className="h-24 rounded-xl bg-brand-soft" />
+      {/* Appointment sections skeleton */}
+
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-2">
+        {[0, 1].map((index) => (
+          <div key={index} className={CARD}>
+            <div className="flex items-start gap-3">
+              <div className="h-11 w-11 shrink-0 rounded-xl bg-brand-soft" />
+
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div className="h-5 w-3/4 rounded bg-line" />
+
+                <div className="h-3 w-full rounded bg-secondary" />
+              </div>
+            </div>
+
+            <AppointmentSkeleton />
+            <AppointmentSkeleton />
+          </div>
+        ))}
       </div>
     </div>
   );
 }
+
+// ============================================================
+// MAIN STAFF DASHBOARD
+// ============================================================
 
 export default function StaffDashboardPage() {
   const { user } = useAuth();
@@ -256,11 +1026,15 @@ export default function StaffDashboardPage() {
 
   const loading = !current;
   const error = current?.error;
+
   const appointments = current?.appointments || [];
 
   const firstName = user?.name?.trim().split(/\s+/)[0];
 
-  // Load appointments belonging to the authenticated staff member.
+  // ==========================================================
+  // LOAD ASSIGNED APPOINTMENTS
+  // ==========================================================
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -289,9 +1063,7 @@ export default function StaffDashboardPage() {
 
         setResult({
           attempt,
-          error:
-            (error?.response ? getErrorInfo(error).message : error?.message) ||
-            "Unable to load your staff dashboard.",
+          error: errorMessage(error, "Unable to load your staff dashboard."),
         });
       }
     }
@@ -301,7 +1073,10 @@ export default function StaffDashboardPage() {
     return () => controller.abort();
   }, [attempt]);
 
-  // Keep time-based appointment eligibility updated.
+  // ==========================================================
+  // UPDATE TIME-BASED APPOINTMENT ELIGIBILITY
+  // ==========================================================
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
@@ -310,19 +1085,29 @@ export default function StaffDashboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  // ==========================================================
+  // CALCULATE APPOINTMENT STATISTICS
+  // ==========================================================
+
   const today = getDateKey(now);
 
   const confirmedAppointments = appointments.filter(
     (appointment) => appointment.status === "CONFIRMED",
   );
 
+  // Today's confirmed appointments in IST.
+
   const todaysAppointments = confirmedAppointments.filter(
     (appointment) => getDateKey(appointment.startDateTime) === today,
   );
 
+  // Future confirmed appointments.
+
   const upcomingAppointments = confirmedAppointments
     .filter((appointment) => Date.parse(appointment.startDateTime) > now)
     .sort((a, b) => Date.parse(a.startDateTime) - Date.parse(b.startDateTime));
+
+  // Confirmed appointments whose service end time has passed.
 
   const readyAppointments = confirmedAppointments
     .filter((appointment) => {
@@ -332,220 +1117,130 @@ export default function StaffDashboardPage() {
     })
     .sort((a, b) => Date.parse(a.endDateTime) - Date.parse(b.endDateTime));
 
-  const totalValue = current?.pagination?.total;
+  const reportedTotal = getReportedTotal(
+    current?.pagination,
+    appointments.length,
+  );
 
-  const reportedTotal =
-    totalValue != null &&
-    String(totalValue).trim() !== "" &&
-    Number.isSafeInteger(Number(totalValue)) &&
-    Number(totalValue) >= appointments.length
-      ? Number(totalValue)
-      : null;
+  const total = reportedTotal ?? appointments.length;
 
-  const stats = [
-    {
-      label: "Assigned appointments",
-      value: reportedTotal ?? appointments.length,
-      description:
-        reportedTotal !== null
-          ? "Total assigned appointments"
-          : "Appointments currently loaded",
-      icon: "grid",
-    },
-    {
-      label: "Today's confirmed",
-      value: todaysAppointments.length,
-      description: "Confirmed visits today",
-      icon: "scissors",
-    },
-    {
-      label: "Upcoming",
-      value: upcomingAppointments.length,
-      description: "Future confirmed visits",
-      icon: "arrow",
-    },
-    {
-      label: "Ready to update",
-      value: readyAppointments.length,
-      description: "Service end time has passed",
-      icon: "check",
-    },
-  ];
+  // ==========================================================
+  // REFRESH DASHBOARD
+  // ==========================================================
 
   function refresh() {
+    setNow(Date.now());
+
     setAttempt((previous) => previous + 1);
   }
+
+  // ==========================================================
+  // RENDER
+  // ==========================================================
 
   return (
     <section
       aria-labelledby="staff-dashboard-title"
-      className="flex min-w-0 flex-col gap-6"
+      className="
+        flex min-w-0 flex-col gap-6
+        font-sans text-ink sm:gap-8
+      "
     >
       {/* Dashboard introduction */}
-      <header
+
+      <DashboardHeader
+        firstName={firstName}
+        now={now}
+        loading={loading}
+        onRefresh={refresh}
+      />
+
+      {/* Dashboard data */}
+
+      <div
+        aria-busy={loading}
         className="
-        flex flex-col gap-4
-        sm:flex-row sm:items-start sm:justify-between
-      "
+          flex min-w-0 flex-col gap-6
+          sm:gap-8
+        "
       >
-        <div className="flex min-w-0 flex-col gap-2">
-          <p
-            className="
-            text-[11px] font-semibold uppercase
-            tracking-eyebrow text-brand
-          "
-          >
-            Professional workspace
-          </p>
+        {loading ? (
+          <DashboardSkeleton />
+        ) : error ? (
+          <div className={CARD}>
+            <h2
+              className="
+                font-display !text-lg
+                !font-extrabold !text-ink
+              "
+            >
+              Dashboard unavailable
+            </h2>
 
-          <h1
-            id="staff-dashboard-title"
-            className="
-              break-words font-display !text-3xl
-              !font-extrabold !tracking-headline text-ink
-            "
-          >
-            {firstName ? `Hello, ${firstName}.` : "Staff dashboard"}
-          </h1>
+            <FormError message={error} />
 
-          <p className="text-sm leading-6 text-muted">
-            Here's an overview of your assigned appointments and upcoming salon
-            visits.
-          </p>
-
-          <p className="text-xs font-medium text-brand">
-            {formatBookingDate(new Date(now).toISOString())}
-            {" · IST"}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={refresh}
-          className={`${SECONDARY} shrink-0 self-start`}
-        >
-          Refresh dashboard
-        </button>
-      </header>
-
-      {/* Dashboard content */}
-      {loading ? (
-        <DashboardSkeleton />
-      ) : error ? (
-        <div className={CARD}>
-          <div
-            role="alert"
-            className="
-              flex items-start gap-3 rounded-xl
-              bg-danger-soft p-4 text-sm text-danger
-            "
-          >
-            <span className="shrink-0">
-              <BrandIcon name="info" size={18} />
-            </span>
-
-            <p>{error}</p>
+            <Button
+              variant="secondary"
+              onClick={refresh}
+              className="self-start"
+            >
+              <RefreshIcon />
+              Try again
+            </Button>
           </div>
+        ) : (
+          <>
+            {/* Appointment statistics */}
 
-          <button
-            type="button"
-            onClick={refresh}
-            className={`${PRIMARY} self-start`}
-          >
-            Try again
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Appointment statistics */}
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            {stats.map((stat) => (
-              <StatCard key={stat.label} {...stat} />
-            ))}
-          </div>
+            <DashboardStatistics
+              total={total}
+              reportedTotal={reportedTotal}
+              loadedCount={appointments.length}
+              todayCount={todaysAppointments.length}
+              upcomingCount={upcomingAppointments.length}
+              readyCount={readyAppointments.length}
+            />
 
-          <p className="text-xs leading-5 text-muted">
-            Today's visits, upcoming visits and status update counts are based
-            on the appointments returned by the current API request.
-          </p>
+            {/* Appointment management sections */}
 
-          {/* Appointments requiring staff attention */}
-          <AppointmentSection
-            title="Awaiting status update"
-            description="Confirmed appointments whose scheduled service time has ended."
-            appointments={readyAppointments.slice(0, 3)}
-            emptyMessage="No appointments are awaiting a status update in the current results."
-            ready
-          />
+            <div
+              className="
+                grid min-w-0 items-start gap-5
+                xl:grid-cols-2
+              "
+            >
+              {/* Appointments requiring attention */}
 
-          {/* Upcoming confirmed appointments */}
-          <AppointmentSection
-            title="Upcoming appointments"
-            description="Your next five confirmed visits, ordered by scheduled time."
-            appointments={upcomingAppointments.slice(0, 5)}
-            emptyMessage="No upcoming confirmed appointments in the current results."
-          />
-        </>
-      )}
+              <AppointmentSection
+                title="Awaiting status update"
+                description="Confirmed appointments whose scheduled service time has ended."
+                appointments={readyAppointments.slice(0, 3)}
+                totalCount={readyAppointments.length}
+                emptyMessage="No appointments in the current results are awaiting a status update."
+                ready
+              />
+
+              {/* Upcoming confirmed appointments */}
+
+              <AppointmentSection
+                title="Upcoming appointments"
+                description="Your next confirmed visits, ordered by scheduled time."
+                appointments={upcomingAppointments.slice(0, 5)}
+                totalCount={upcomingAppointments.length}
+                emptyMessage="No upcoming confirmed appointments were found in the current results."
+              />
+            </div>
+          </>
+        )}
+      </div>
 
       {/* Workspace shortcuts */}
-      <section className="flex flex-col gap-4">
-        <h2 className="font-display !text-lg !font-extrabold text-ink">
-          Quick actions
-        </h2>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Link
-            to="/staff/appointments"
-            className={`
-              ${CARD} ${FOCUS}
-              group transition-colors
-              hover:border-brand-accent hover:bg-brand-soft/40
-            `}
-          >
-            <BrandIcon name="grid" size={24} />
+      <QuickActions />
 
-            <h3 className="!text-sm !font-bold text-ink">
-              Manage appointments
-            </h3>
+      {/* Appointment management guidance */}
 
-            <p className="text-xs leading-5 text-muted">
-              View your assigned bookings and update eligible appointment
-              statuses.
-            </p>
-
-            <span className="flex items-center gap-2 text-xs font-semibold text-brand">
-              View appointments
-              <BrandIcon name="arrow" size={16} />
-            </span>
-          </Link>
-
-          <Link
-            to="/staff/reviews"
-            className={`
-              ${CARD} ${FOCUS}
-              group transition-colors
-              hover:border-brand-accent hover:bg-brand-soft/40
-            `}
-          >
-            <span aria-hidden="true" className="text-2xl leading-6 text-brand">
-              ☆
-            </span>
-
-            <h3 className="!text-sm !font-bold text-ink">Customer reviews</h3>
-
-            <p className="text-xs leading-5 text-muted">
-              Read ratings and feedback submitted by your customers.
-            </p>
-
-            <span className="flex items-center gap-2 text-xs font-semibold text-brand">
-              View reviews
-              <BrandIcon name="arrow" size={16} />
-            </span>
-          </Link>
-        </div>
-      </section>
+      <WorkspaceNotice />
     </section>
   );
 }

@@ -11,46 +11,43 @@ import {
 
 import { getErrorInfo } from "../../../api/client.api";
 import { useToast } from "../../../context/ToastContext";
+
 import BrandIcon from "../../brand/BrandIcon";
+import Button from "../../shared/Button";
+import FormError from "../../auth/FormError";
 
 const PAGE_SIZE = 10;
+const TIMEZONE = "Asia/Kolkata";
 
 const CARD = `
-  flex min-w-0 flex-col gap-4 rounded-card
-  border border-line bg-surface p-5 shadow-soft
+  flex min-w-0 flex-col gap-6
+  rounded-panel border border-line
+  bg-surface p-5 text-ink
+  shadow-card sm:p-6
 `;
 
 const FIELD = `
-  min-h-[44px] w-full rounded-xl border border-line
-  bg-surface px-3 py-2.5 text-sm text-ink
-  outline-none focus:border-brand
-  focus:ring-2 focus:ring-brand-accent/30
+  block min-h-[46px] w-full min-w-0
+  rounded-xl border border-line
+  bg-canvas px-4 py-3
+  font-sans text-sm text-ink
+  caret-brand placeholder:text-placeholder
+  transition-colors duration-200
+  hover:border-line-strong
+  focus:border-brand
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
+  disabled:cursor-not-allowed
   disabled:opacity-50
+  motion-reduce:transition-none
 `;
 
-const PRIMARY = `
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl bg-brand px-4 py-2.5
-  text-sm font-semibold !text-white
-  transition-colors hover:bg-brand-hover
-  disabled:cursor-not-allowed disabled:opacity-50
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
-`;
-
-const SECONDARY = `
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl border border-line bg-surface
-  px-4 py-2.5 text-sm font-semibold !text-ink
-  transition-colors hover:border-brand-accent
-  hover:bg-brand-soft disabled:opacity-50
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
-`;
-
-const DANGER = `${PRIMARY} !bg-danger hover:opacity-90`;
-
-const TIMEZONE = "Asia/Kolkata";
+// ============================================================
+// DATE AND TIME FORMATTERS
+// ============================================================
 
 const dateTimeFormatter = new Intl.DateTimeFormat("en-IN", {
   timeZone: TIMEZONE,
@@ -83,7 +80,8 @@ function formatDateTime(value) {
   return Number.isFinite(date.getTime()) ? dateTimeFormatter.format(date) : "—";
 }
 
-// Convert a backend ISO datetime to an IST datetime-local value.
+// Convert backend ISO datetime to IST datetime-local.
+
 function toInputDateTime(value) {
   const date = new Date(value);
 
@@ -99,8 +97,8 @@ function toInputDateTime(value) {
   );
 }
 
-// Interpret datetime-local values explicitly as IST,
-// regardless of the browser's timezone.
+// Interpret datetime-local values explicitly as IST.
+
 function toISOString(value) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value)) {
     return null;
@@ -145,21 +143,209 @@ function getTotalPages(pagination, limit = PAGE_SIZE) {
   return null;
 }
 
-function ErrorNotice({ message }) {
-  if (!message) return null;
+function getLeaveStatus(leave) {
+  const now = Date.now();
 
+  const start = Date.parse(leave.startDateTime);
+  const end = Date.parse(leave.endDateTime);
+
+  if (end <= now) {
+    return {
+      label: "Past",
+      color: "bg-secondary text-muted",
+    };
+  }
+
+  if (start <= now) {
+    return {
+      label: "In progress",
+      color: "bg-warning-soft text-warning",
+    };
+  }
+
+  return {
+    label: "Upcoming",
+    color: "bg-brand-soft text-brand-text",
+  };
+}
+
+// ============================================================
+// INFORMATION NOTICE
+// ============================================================
+
+function InformationNotice({ title, children }) {
   return (
-    <p
-      role="alert"
-      className="rounded-xl bg-danger-soft p-4 text-sm text-danger"
+    <div
+      className="
+        flex items-start gap-3 rounded-xl
+        border border-brand/10 bg-brand-soft p-4
+      "
     >
-      {message}
-    </p>
+      <BrandIcon
+        name="info"
+        size={19}
+        className="mt-0.5 shrink-0 text-brand-text"
+      />
+
+      <div className="flex min-w-0 flex-col gap-1">
+        {title && <p className="text-xs font-bold text-brand-text">{title}</p>}
+
+        <p className="text-xs leading-5 text-muted">{children}</p>
+      </div>
+    </div>
   );
 }
 
 // ============================================================
-// CREATE AND EDIT LEAVE
+// PROFESSIONAL SELECTOR
+// ============================================================
+
+function ProfessionalSelector({ staff, staffId, disabled, onChange }) {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-line
+        bg-canvas p-4 sm:p-5
+      "
+    >
+      <div className="flex items-start gap-3">
+        <div
+          className="
+            flex h-11 w-11 shrink-0
+            items-center justify-center rounded-xl
+            bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="user" size={22} />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="font-display !text-base !font-bold !text-ink">
+            Select professional
+          </h3>
+
+          <p className="text-xs leading-5 text-muted">
+            Choose the staff member whose leave periods you want to manage.
+          </p>
+        </div>
+      </div>
+
+      <div className="relative min-w-0">
+        <select
+          aria-label="Select professional"
+          value={staffId}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+          className={`
+            ${FIELD}
+            appearance-none pr-10
+            [&>option]:bg-surface
+            [&>option]:text-ink
+          `}
+        >
+          <option value="">Choose a professional</option>
+
+          {staff.map((member) => (
+            <option key={member.id} value={String(member.id)}>
+              {member.user?.name || "Unnamed professional"}
+              {` — Staff #${member.id}`}
+              {member.isActive === false ? " (Inactive)" : ""}
+            </option>
+          ))}
+        </select>
+
+        <span
+          aria-hidden="true"
+          className="
+            pointer-events-none absolute
+            inset-y-0 right-4 flex items-center
+            text-muted
+          "
+        >
+          <BrandIcon name="down" size={17} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// SELECTED PROFESSIONAL
+// ============================================================
+
+function SelectedProfessional({ staff, disabled, onAdd }) {
+  const name = staff.user?.name || "Selected professional";
+
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "S";
+
+  return (
+    <div
+      className="
+        flex min-w-0 flex-wrap items-center
+        justify-between gap-4
+        rounded-card border border-line
+        bg-surface p-4 sm:p-5
+      "
+    >
+      <div className="flex min-w-0 items-center gap-4">
+        <div
+          aria-hidden="true"
+          className="
+            flex h-14 w-14 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand text-brand-on
+            text-lg font-extrabold
+          "
+        >
+          {initials}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h3
+            className="
+              break-words font-display !text-base
+              !font-bold !text-ink
+            "
+          >
+            {name}
+          </h3>
+
+          <span className="text-xs text-muted">Staff profile #{staff.id}</span>
+
+          <span
+            className={`
+              self-start rounded-full px-2.5 py-1
+              text-[11px] font-semibold
+              ${
+                staff.isActive === false
+                  ? "bg-secondary text-muted"
+                  : "bg-success-soft text-success"
+              }
+            `}
+          >
+            {staff.isActive === false ? "Inactive" : "Professional"}
+          </span>
+        </div>
+      </div>
+
+      <Button disabled={disabled} onClick={onAdd} className="w-full sm:w-auto">
+        <BrandIcon name="plus" size={18} />
+        Add leave
+      </Button>
+    </div>
+  );
+}
+
+// ============================================================
+// CREATE / EDIT LEAVE
 // ============================================================
 
 function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
@@ -174,6 +360,7 @@ function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
   );
 
   const [reason, setReason] = useState(leave?.reason ?? "");
+
   const [validationError, setValidationError] = useState("");
 
   function handleSubmit(event) {
@@ -186,16 +373,19 @@ function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
 
     if (!startDateTime || !endDateTime) {
       setValidationError("Enter valid start and end dates and times.");
+
       return;
     }
 
     if (Date.parse(startDateTime) >= Date.parse(endDateTime)) {
       setValidationError("The leave end must be later than its start.");
+
       return;
     }
 
     if (reason.trim().length > 255) {
       setValidationError("The reason cannot exceed 255 characters.");
+
       return;
     }
 
@@ -212,24 +402,64 @@ function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
     <form
       onSubmit={handleSubmit}
       className="
-        flex flex-col gap-4 rounded-xl border
-        border-brand-accent/50 bg-brand-soft/40 p-4
+        flex min-w-0 flex-col gap-5
+        rounded-card border border-line-strong
+        bg-canvas p-5 sm:p-6
       "
     >
-      <h3 className="font-display !text-lg !font-extrabold text-ink">
-        {editing ? "Edit staff leave" : "Add staff leave"}
-      </h3>
+      {/* Form heading */}
 
-      <p className="text-sm leading-6 text-muted">
-        Configure an absence for{" "}
-        <strong className="text-ink">{staffName}</strong>.
-      </p>
+      <header className="flex items-start gap-4">
+        <div
+          className="
+            flex h-11 w-11 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="calendar" size={22} />
+        </div>
 
-      <fieldset disabled={busy} className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3
+            className="
+              font-display !text-lg
+              !font-extrabold !text-ink
+            "
+          >
+            {editing ? "Edit staff leave" : "Add staff leave"}
+          </h3>
+
+          <p className="text-sm leading-6 text-muted">
+            Configure an absence for{" "}
+            <strong className="text-ink">{staffName}</strong>.
+          </p>
+        </div>
+      </header>
+
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+        {/* Leave period */}
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-semibold text-ink">Leave period</span>
+
+          <span
+            className="
+              inline-flex items-center gap-1.5
+              rounded-full bg-secondary
+              px-3 py-1.5 text-xs font-medium text-muted
+            "
+          >
+            <BrandIcon name="clock" size={14} />
+            IST
+          </span>
+        </div>
+
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-2">
-            <span className="text-xs font-semibold text-ink">
-              Leave starts (IST) *
+            <span className="text-sm font-semibold text-ink">
+              Leave starts
+              <span className="ml-1 text-brand-text">*</span>
             </span>
 
             <input
@@ -246,8 +476,9 @@ function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
           </label>
 
           <label className="flex min-w-0 flex-col gap-2">
-            <span className="text-xs font-semibold text-ink">
-              Leave ends (IST) *
+            <span className="text-sm font-semibold text-ink">
+              Leave ends
+              <span className="ml-1 text-brand-text">*</span>
             </span>
 
             <input
@@ -265,9 +496,13 @@ function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
           </label>
         </div>
 
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">
-            Leave reason (optional)
+        {/* Leave reason */}
+
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-ink">Leave reason</span>
+
+            <span className="text-xs text-muted">Optional</span>
           </span>
 
           <textarea
@@ -279,37 +514,45 @@ function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
               setValidationError("");
             }}
             placeholder="Annual leave, personal leave or other absence..."
-            className={`${FIELD} resize-y`}
+            className={`${FIELD} resize-y leading-6`}
           />
 
-          <span className="self-end text-xs text-muted">
-            {reason.length}/255
+          <span className="self-end text-xs tabular-nums text-muted">
+            {reason.length} / 255
           </span>
         </label>
       </fieldset>
 
-      <ErrorNotice message={validationError || error} />
+      <FormError message={validationError || error} />
 
-      <div className="rounded-xl bg-surface p-3 text-xs leading-5 text-muted">
+      <InformationNotice title="Appointment availability">
         Leave periods affect the selected professional's booking availability.
         Review existing appointments separately before changing a leave period.
-      </div>
+      </InformationNotice>
 
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={busy} className={PRIMARY}>
-          <BrandIcon name="check" size={17} />
+      {/* Form actions */}
+
+      <div
+        className="
+          flex flex-col gap-3
+          border-t border-line pt-5
+          sm:flex-row
+        "
+      >
+        <Button type="submit" loading={busy} disabled={busy}>
+          {!busy && <BrandIcon name="check" size={17} />}
 
           {busy ? "Saving leave..." : editing ? "Save changes" : "Add leave"}
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="secondary"
           disabled={busy}
           onClick={onCancel}
-          className={SECONDARY}
         >
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -320,87 +563,145 @@ function LeaveForm({ leave, staffName, busy, error, onSave, onCancel }) {
 // ============================================================
 
 function LeaveCard({ leave, disabled, onEdit, onDelete }) {
-  const now = Date.now();
-
-  const start = Date.parse(leave.startDateTime);
-  const end = Date.parse(leave.endDateTime);
-
-  const status =
-    end <= now
-      ? {
-          label: "Past",
-          color: "bg-canvas text-muted",
-        }
-      : start <= now
-        ? {
-            label: "In progress",
-            color: "bg-warning-soft text-warning",
-          }
-        : {
-            label: "Upcoming",
-            color: "bg-brand-soft text-brand",
-          };
+  const status = getLeaveStatus(leave);
 
   return (
     <article
       className="
-      flex flex-col gap-4 rounded-xl
-      border border-line bg-surface p-4
-    "
+        flex min-w-0 flex-col gap-5
+        rounded-card border border-line
+        bg-canvas p-4
+        transition-colors duration-200
+        hover:border-line-strong
+        motion-reduce:transition-none
+      "
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h3 className="!text-sm !font-bold text-ink">
-          {leave.reason || "Staff leave"}
-        </h3>
+      {/* Leave heading */}
 
-        <span
-          className={`
-            rounded-full px-3 py-1.5 text-xs
-            font-semibold ${status.color}
-          `}
+      <div className="flex min-w-0 items-start gap-3">
+        <div
+          className="
+            flex h-11 w-11 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft text-brand-text
+          "
         >
-          {status.label}
-        </span>
-      </div>
-
-      <dl className="flex flex-col gap-3 rounded-xl bg-canvas p-3">
-        <div className="flex flex-col gap-1">
-          <dt className="text-xs text-muted">Starts</dt>
-
-          <dd className="text-sm font-semibold text-ink">
-            {formatDateTime(leave.startDateTime)}
-          </dd>
+          <BrandIcon name="calendar" size={21} />
         </div>
 
-        <div className="flex flex-col gap-1 border-t border-line pt-3">
-          <dt className="text-xs text-muted">Ends</dt>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h3
+            className="
+              break-words font-display !text-base
+              !font-bold !text-ink
+            "
+          >
+            {leave.reason || "Staff leave"}
+          </h3>
 
-          <dd className="text-sm font-semibold text-ink">
-            {formatDateTime(leave.endDateTime)}
-          </dd>
+          <span
+            className={`
+              inline-flex self-start items-center gap-1.5
+              rounded-full px-2.5 py-1
+              text-[11px] font-semibold
+              ${status.color}
+            `}
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-current"
+            />
+
+            {status.label}
+          </span>
+        </div>
+      </div>
+
+      {/* Leave timeline */}
+
+      <dl
+        className="
+          flex min-w-0 flex-col gap-4
+          rounded-xl border border-line
+          bg-surface p-4
+        "
+      >
+        <div className="flex items-start gap-3">
+          <div
+            className="
+              flex h-8 w-8 shrink-0
+              items-center justify-center
+              rounded-lg bg-brand-soft text-brand-text
+            "
+          >
+            <BrandIcon name="calendar" size={16} />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <dt className="text-xs font-medium text-muted">Leave starts</dt>
+
+            <dd className="break-words text-sm font-semibold text-ink">
+              {formatDateTime(leave.startDateTime)}
+            </dd>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-3 border-t border-line pt-4">
+          <div
+            className="
+              flex h-8 w-8 shrink-0
+              items-center justify-center
+              rounded-lg bg-secondary text-muted
+            "
+          >
+            <BrandIcon name="clock" size={16} />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <dt className="text-xs font-medium text-muted">Leave ends</dt>
+
+            <dd className="break-words text-sm font-semibold text-ink">
+              {formatDateTime(leave.endDateTime)}
+            </dd>
+          </div>
         </div>
       </dl>
 
-      <p className="text-xs text-muted">Leave #{leave.id} · IST</p>
+      {/* Record information */}
 
-      <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-        <button
-          type="button"
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs tabular-nums text-muted">
+          Leave #{leave.id}
+        </span>
+
+        <span className="text-xs font-medium text-muted">IST</span>
+      </div>
+
+      {/* Management actions */}
+
+      <div
+        className="
+          mt-auto flex flex-wrap gap-2
+          border-t border-line pt-4
+        "
+      >
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={disabled}
           onClick={() => onEdit(leave)}
-          className={SECONDARY}
         >
           Edit leave
-        </button>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="danger"
+          size="sm"
           disabled={disabled}
           onClick={() => onDelete(leave)}
-          className={`${SECONDARY} !text-danger`}
         >
           Remove
-        </button>
+        </Button>
       </div>
     </article>
   );
@@ -414,47 +715,163 @@ function DeleteConfirmation({ leave, busy, error, onConfirm, onCancel }) {
   return (
     <section
       className="
-      flex flex-col gap-4 rounded-xl
-      border border-danger/20 bg-danger-soft p-4
-    "
+        flex min-w-0 flex-col gap-5
+        rounded-card border border-danger/20
+        bg-danger-soft p-5
+      "
     >
-      <h3 className="font-display !text-lg !font-extrabold text-danger">
-        Remove staff leave?
-      </h3>
+      <div className="flex items-start gap-3">
+        <div
+          className="
+            flex h-11 w-11 shrink-0
+            items-center justify-center
+            rounded-xl bg-surface text-danger
+          "
+        >
+          <BrandIcon name="info" size={22} />
+        </div>
 
-      <p className="text-sm leading-6 text-ink">
-        Remove the leave period from{" "}
-        <strong>{formatDateTime(leave.startDateTime)}</strong> to{" "}
-        <strong>{formatDateTime(leave.endDateTime)}</strong>?
-      </p>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3
+            className="
+              font-display !text-lg
+              !font-extrabold !text-danger
+            "
+          >
+            Remove staff leave?
+          </h3>
 
-      <p className="text-xs leading-5 text-muted">
-        The professional's availability will be recalculated according to their
-        regular working schedule and existing appointments.
-      </p>
+          <p className="text-sm leading-6 text-ink">
+            Remove the leave period from{" "}
+            <strong>{formatDateTime(leave.startDateTime)}</strong> to{" "}
+            <strong>{formatDateTime(leave.endDateTime)}</strong>?
+          </p>
 
-      <ErrorNotice message={error} />
+          <p className="text-xs leading-5 text-muted">
+            The professional's availability will be recalculated according to
+            their regular working schedule and existing appointments.
+          </p>
+        </div>
+      </div>
 
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
+      <FormError message={error} />
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button
+          variant="danger"
+          loading={busy}
           disabled={busy}
           onClick={onConfirm}
-          className={DANGER}
+          className="!border-danger"
         >
           {busy ? "Removing..." : "Confirm removal"}
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-          className={SECONDARY}
-        >
+        <Button variant="secondary" disabled={busy} onClick={onCancel}>
           Keep leave
-        </button>
+        </Button>
       </div>
     </section>
+  );
+}
+
+// ============================================================
+// LOADING STATE
+// ============================================================
+
+function LeaveSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading staff leaves"
+      className="
+        grid animate-pulse gap-4
+        sm:grid-cols-2 motion-reduce:animate-none
+      "
+    >
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="
+            flex flex-col gap-5 rounded-card
+            border border-line bg-canvas p-4
+          "
+        >
+          <div className="flex items-start gap-3">
+            <div className="h-11 w-11 shrink-0 rounded-xl bg-secondary" />
+
+            <div className="flex flex-1 flex-col gap-3">
+              <div className="h-5 w-3/4 rounded-lg bg-line" />
+
+              <div className="h-5 w-24 rounded-full bg-brand-soft" />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-4 rounded-xl bg-surface p-4">
+            <div className="h-3 w-20 rounded bg-secondary" />
+
+            <div className="h-4 w-3/4 rounded bg-line" />
+
+            <div className="h-3 w-20 rounded bg-secondary" />
+
+            <div className="h-4 w-3/4 rounded bg-line" />
+          </div>
+
+          <div className="flex gap-2 border-t border-line pt-4">
+            <div className="h-9 w-24 rounded-xl bg-secondary" />
+
+            <div className="h-9 w-20 rounded-xl bg-secondary" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
+
+function LeaveEmptyState({ page, disabled, onAction }) {
+  return (
+    <div
+      className="
+        flex flex-col items-center gap-4
+        rounded-card border border-dashed
+        border-line-strong bg-canvas
+        px-5 py-12 text-center
+      "
+    >
+      <div
+        className="
+          flex h-16 w-16 items-center justify-center
+          rounded-2xl bg-brand-soft text-brand-text
+        "
+      >
+        <BrandIcon name="calendar" size={28} />
+      </div>
+
+      <h3
+        className="
+          font-display !text-xl
+          !font-extrabold !text-ink
+        "
+      >
+        No leave records found
+      </h3>
+
+      <p className="max-w-sm text-sm leading-6 text-muted">
+        {page > 1
+          ? "No leave records were returned for this page."
+          : "Add a leave period to manage this professional's availability."}
+      </p>
+
+      <Button disabled={disabled} onClick={onAction}>
+        {page === 1 && <BrandIcon name="plus" size={17} />}
+
+        {page > 1 ? "View first page" : "Add leave"}
+      </Button>
+    </div>
   );
 }
 
@@ -493,9 +910,15 @@ export default function StaffLeavesPanel() {
   const current = result?.key === requestKey ? result : null;
 
   const leaves = current?.leaves || [];
+
   const totalPages = getTotalPages(current?.pagination);
 
-  // Load professionals across available catalog pages.
+  const controlsDisabled = busy || Boolean(panel);
+
+  // ==========================================================
+  // LOAD PROFESSIONALS
+  // ==========================================================
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -508,7 +931,10 @@ export default function StaffLeavesPanel() {
 
         do {
           const data = await getAdminStaff(
-            { page: nextPage, limit: 50 },
+            {
+              page: nextPage,
+              limit: 50,
+            },
             { signal: controller.signal },
           );
 
@@ -550,7 +976,10 @@ export default function StaffLeavesPanel() {
     return () => controller.abort();
   }, [staffAttempt]);
 
-  // Load leave records for the selected staff profile.
+  // ==========================================================
+  // LOAD STAFF LEAVES
+  // ==========================================================
+
   useEffect(() => {
     if (!staffId) return;
 
@@ -560,7 +989,10 @@ export default function StaffLeavesPanel() {
       try {
         const data = await getAdminStaffLeaves(
           staffId,
-          { page, limit: PAGE_SIZE },
+          {
+            page,
+            limit: PAGE_SIZE,
+          },
           { signal: controller.signal },
         );
 
@@ -604,9 +1036,15 @@ export default function StaffLeavesPanel() {
 
   useEffect(() => {
     if (panel) {
-      panelRef.current?.scrollIntoView({ block: "nearest" });
+      panelRef.current?.scrollIntoView({
+        block: "nearest",
+      });
     }
   }, [panel]);
+
+  // ==========================================================
+  // PANEL CONTROLS
+  // ==========================================================
 
   function closePanel() {
     if (actionLock.current) return;
@@ -626,9 +1064,18 @@ export default function StaffLeavesPanel() {
     if (actionLock.current || panel) return;
 
     closePanel();
+
     setStaffId(nextStaffId);
     setPage(1);
     setAttempt((value) => value + 1);
+  }
+
+  function changePage(nextPage) {
+    if (actionLock.current || panel || nextPage < 1) {
+      return;
+    }
+
+    setPage(nextPage);
   }
 
   function refresh() {
@@ -638,10 +1085,15 @@ export default function StaffLeavesPanel() {
     setAttempt((value) => value + 1);
   }
 
+  // ==========================================================
+  // LEAVE MUTATIONS
+  // ==========================================================
+
   async function performAction(action, message, deleting = false) {
     if (actionLock.current || !selectedStaff) return;
 
     actionLock.current = true;
+
     setBusy(true);
     setActionError("");
 
@@ -649,6 +1101,7 @@ export default function StaffLeavesPanel() {
       await action();
 
       showToast(message, "success");
+
       setPanel(null);
 
       if (deleting && leaves.length === 1 && page > 1) {
@@ -681,7 +1134,9 @@ export default function StaffLeavesPanel() {
   }
 
   function handleDelete() {
-    if (panel?.type !== "delete" || !panel.leave) return;
+    if (panel?.type !== "delete" || !panel.leave) {
+      return;
+    }
 
     return performAction(
       () => deleteAdminStaffLeave(staffId, panel.leave.id),
@@ -690,15 +1145,33 @@ export default function StaffLeavesPanel() {
     );
   }
 
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
     <section aria-labelledby="staff-leaves-title" className={CARD}>
       {/* Panel heading */}
-      <header className="flex flex-col gap-2">
+
+      <header className="flex min-w-0 flex-col gap-2">
+        <span
+          className="
+            text-[10px] font-bold uppercase
+            tracking-[0.14em] text-brand-text
+          "
+        >
+          SALON SCHEDULING
+        </span>
+
         <h2
           id="staff-leaves-title"
-          className="font-display !text-xl !font-extrabold text-ink"
+          className="
+            font-display !text-2xl
+            !font-extrabold !tracking-tight !text-ink
+          "
         >
           Staff leave management
+          <span className="text-brand">.</span>
         </h2>
 
         <p className="max-w-lg text-sm leading-6 text-muted">
@@ -707,82 +1180,107 @@ export default function StaffLeavesPanel() {
         </p>
       </header>
 
-      {/* Professional selector */}
+      {/* Professional selection */}
+
       {!currentStaff ? (
-        <p role="status" className="text-sm text-muted">
-          Loading professionals...
-        </p>
+        <div
+          role="status"
+          aria-label="Loading professionals"
+          className="
+            flex animate-pulse flex-col gap-4
+            rounded-card border border-line
+            bg-canvas p-5
+            motion-reduce:animate-none
+          "
+        >
+          <div className="h-5 w-40 rounded-lg bg-line" />
+
+          <div className="h-12 rounded-xl bg-secondary" />
+        </div>
       ) : currentStaff.error ? (
         <>
-          <ErrorNotice message={currentStaff.error} />
+          <FormError message={currentStaff.error} />
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => setStaffAttempt((value) => value + 1)}
-            className={`${SECONDARY} self-start`}
+            className="self-start"
           >
             Try again
-          </button>
+          </Button>
         </>
       ) : !staff.length ? (
-        <p className="rounded-xl bg-canvas p-5 text-sm text-muted">
-          Create a staff profile before configuring leave.
-        </p>
-      ) : (
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">
-            Select professional
-          </span>
-
-          <select
-            value={staffId}
-            disabled={busy || Boolean(panel)}
-            onChange={(event) => changeStaff(event.target.value)}
-            className={FIELD}
+        <div
+          className="
+            flex flex-col items-center gap-4
+            rounded-card border border-dashed
+            border-line-strong bg-canvas
+            p-8 text-center
+          "
+        >
+          <div
+            className="
+              flex h-14 w-14 items-center
+              justify-center rounded-2xl
+              bg-brand-soft text-brand-text
+            "
           >
-            <option value="">Choose a professional</option>
+            <BrandIcon name="user" size={25} />
+          </div>
 
-            {staff.map((member) => (
-              <option key={member.id} value={String(member.id)}>
-                {member.user?.name || `Staff #${member.id}`}
-                {` — Staff #${member.id}`}
-                {member.isActive === false ? " (Inactive)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+          <h3 className="font-display !text-lg !font-bold !text-ink">
+            No professionals available
+          </h3>
+
+          <p className="text-sm leading-6 text-muted">
+            Create a staff profile before configuring leave.
+          </p>
+        </div>
+      ) : (
+        <ProfessionalSelector
+          staff={staff}
+          staffId={staffId}
+          disabled={controlsDisabled}
+          onChange={changeStaff}
+        />
       )}
+
+      {/* No professional selected */}
+
+      {staff.length > 0 && !selectedStaff && (
+        <div
+          className="
+            flex flex-col items-center gap-3
+            rounded-card border border-dashed
+            border-line bg-canvas
+            px-5 py-10 text-center
+          "
+        >
+          <BrandIcon name="calendar" size={30} className="text-muted" />
+
+          <h3 className="font-display !text-base !font-bold !text-ink">
+            Select a professional to continue
+          </h3>
+
+          <p className="max-w-xs text-sm leading-6 text-muted">
+            Leave records and management options will appear here after
+            selecting a staff member.
+          </p>
+        </div>
+      )}
+
+      {/* Selected professional */}
 
       {selectedStaff && (
         <>
-          <div
-            className="
-            flex flex-wrap items-center justify-between gap-3
-            rounded-xl border border-line bg-canvas p-4
-          "
-          >
-            <div className="flex flex-col gap-1">
-              <p className="text-sm font-bold text-ink">
-                {selectedStaff.user?.name || "Selected professional"}
-              </p>
+          <SelectedProfessional
+            staff={selectedStaff}
+            disabled={controlsDisabled}
+            onAdd={() => openPanel("create")}
+          />
 
-              <p className="text-xs text-muted">
-                Staff profile #{selectedStaff.id}
-              </p>
-            </div>
+          {/* Create, edit and remove forms */}
 
-            <button
-              type="button"
-              disabled={busy || Boolean(panel)}
-              onClick={() => openPanel("create")}
-              className={PRIMARY}
-            >
-              <span aria-hidden="true">+</span>
-              Add leave
-            </button>
-          </div>
-
-          {/* Management form */}
           {panel && (
             <div ref={panelRef} className="scroll-mt-28">
               {panel.type === "delete" ? (
@@ -809,163 +1307,142 @@ export default function StaffLeavesPanel() {
             </div>
           )}
 
-          {/* Listing summary */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="text-sm text-muted">
-              {!current
-                ? "Loading leaves..."
-                : current.error
-                  ? "Leaves unavailable"
-                  : current.pagination?.total != null
-                    ? `${current.pagination.total} leave records`
-                    : `${leaves.length} leave records loaded`}
-            </p>
+          {/* Listing toolbar */}
 
-            <button
-              type="button"
-              disabled={!current || busy || Boolean(panel)}
+          <div
+            className="
+              flex flex-wrap items-center
+              justify-between gap-3
+              rounded-xl border border-line
+              bg-secondary px-4 py-3
+            "
+          >
+            <div className="flex items-center gap-3">
+              <BrandIcon name="calendar" size={19} className="text-muted" />
+
+              <p role="status" className="text-sm text-muted">
+                {!current
+                  ? "Loading leaves..."
+                  : current.error
+                    ? "Leaves unavailable"
+                    : current.pagination?.total != null
+                      ? `${current.pagination.total} leave records`
+                      : `${leaves.length} leave records loaded`}
+              </p>
+            </div>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!current || controlsDisabled}
               onClick={refresh}
-              className={SECONDARY}
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 11a8 8 0 1 0-2 6" />
+                <path d="M20 4v7h-7" />
+              </svg>
               Refresh
-            </button>
+            </Button>
           </div>
 
           {/* Leave records */}
+
           {!current ? (
-            <div
-              role="status"
-              aria-label="Loading staff leaves"
-              className="
-                grid animate-pulse gap-3 sm:grid-cols-2
-                motion-reduce:animate-none
-              "
-            >
-              {[0, 1, 2, 3].map((index) => (
-                <div key={index} className="h-36 rounded-xl bg-brand-soft" />
-              ))}
-            </div>
+            <LeaveSkeleton />
           ) : current.error ? (
             <>
-              <ErrorNotice message={current.error} />
+              <FormError message={current.error} />
 
-              <button
-                type="button"
-                disabled={busy || Boolean(panel)}
+              <Button
+                variant="secondary"
+                disabled={controlsDisabled}
                 onClick={refresh}
-                className={`${SECONDARY} self-start`}
+                className="self-start"
               >
                 Try again
-              </button>
+              </Button>
             </>
           ) : leaves.length ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
               {leaves.map((leave) => (
                 <LeaveCard
                   key={leave.id}
                   leave={leave}
-                  disabled={busy || Boolean(panel)}
+                  disabled={controlsDisabled}
                   onEdit={(record) => openPanel("edit", record)}
                   onDelete={(record) => openPanel("delete", record)}
                 />
               ))}
             </div>
           ) : (
-            <div
-              className="
-              flex flex-col items-center gap-3 rounded-xl
-              border border-dashed border-line
-              bg-canvas p-8 text-center
-            "
-            >
-              <span
-                className="
-                flex h-14 w-14 items-center justify-center
-                rounded-2xl bg-brand-soft text-brand
-              "
-              >
-                <BrandIcon name="user" size={25} />
-              </span>
-
-              <h3 className="font-display !text-lg !font-extrabold text-ink">
-                No leave records found
-              </h3>
-
-              <p className="text-sm leading-6 text-muted">
-                {page > 1
-                  ? "No leave records were returned for this page."
-                  : "Add a leave period to manage this professional's availability."}
-              </p>
-
-              <button
-                type="button"
-                disabled={busy || Boolean(panel)}
-                onClick={() => (page > 1 ? setPage(1) : openPanel("create"))}
-                className={PRIMARY}
-              >
-                {page > 1 ? "View first page" : "Add leave"}
-              </button>
-            </div>
+            <LeaveEmptyState
+              page={page}
+              disabled={controlsDisabled}
+              onAction={() => (page > 1 ? changePage(1) : openPanel("create"))}
+            />
           )}
 
           {/* Pagination */}
+
           {current && !current.error && (page > 1 || totalPages > 1) && (
             <nav
               aria-label="Staff leave pagination"
               className="
-                  flex flex-wrap items-center justify-between
-                  gap-3 border-t border-line pt-4
+                  flex flex-wrap items-center
+                  justify-between gap-3
+                  border-t border-line pt-5
                 "
             >
-              <button
-                type="button"
-                disabled={busy || Boolean(panel) || page <= 1}
-                onClick={() => setPage((value) => value - 1)}
-                className={SECONDARY}
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={controlsDisabled || page <= 1}
+                onClick={() => changePage(page - 1)}
               >
+                <span className="rotate-180">
+                  <BrandIcon name="arrow" size={16} />
+                </span>
                 Previous
-              </button>
+              </Button>
 
-              <span className="text-sm text-muted">
-                Page {page}
+              <span className="text-xs font-medium tabular-nums text-muted">
+                Page <strong className="text-ink">{page}</strong>
                 {totalPages !== null && ` of ${totalPages}`}
               </span>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={
-                  busy ||
-                  Boolean(panel) ||
-                  totalPages === null ||
-                  page >= totalPages
+                  controlsDisabled || totalPages === null || page >= totalPages
                 }
-                onClick={() => setPage((value) => value + 1)}
-                className={SECONDARY}
+                onClick={() => changePage(page + 1)}
               >
                 Next
                 <BrandIcon name="arrow" size={16} />
-              </button>
+              </Button>
             </nav>
           )}
         </>
       )}
 
       {/* Scheduling information */}
-      <div className="flex items-start gap-3 rounded-xl bg-brand-soft p-4">
-        <span className="shrink-0 text-brand">
-          <BrandIcon name="info" size={18} />
-        </span>
 
-        <div className="flex flex-col gap-1">
-          <p className="text-xs font-semibold text-brand">Staff availability</p>
-
-          <p className="text-xs leading-5 text-muted">
-            Leave periods use Indian Standard Time (IST). They affect individual
-            professionals rather than closing the entire salon. The backend
-            determines final booking availability.
-          </p>
-        </div>
-      </div>
+      <InformationNotice title="Staff availability">
+        Leave periods use Indian Standard Time (IST). They affect individual
+        professionals rather than closing the entire salon. The backend
+        determines final booking availability.
+      </InformationNotice>
     </section>
   );
 }

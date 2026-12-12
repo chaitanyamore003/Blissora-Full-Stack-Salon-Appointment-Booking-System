@@ -1,35 +1,43 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useId, useState } from "react";
+
+import { NavLink, Outlet, useLocation, matchPath } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
+
 import TopNav from "../components/layout/TopNav";
+import BrandIcon from "../components/brand/BrandIcon";
 
 import "../styles/blissora-ui.css";
+
+// ============================================================
+// ADMIN NAVIGATION
+// ============================================================
 
 const ADMIN_LINKS = [
   {
     to: "/admin",
     label: "Dashboard",
     description: "Business overview",
-    icon: "dashboard",
+    icon: "grid",
     end: true,
   },
   {
     to: "/admin/users",
     label: "Users",
     description: "Manage user accounts",
-    icon: "users",
+    icon: "user",
   },
   {
     to: "/admin/services",
     label: "Services",
     description: "Manage treatments",
-    icon: "services",
+    icon: "scissors",
   },
   {
     to: "/admin/staff",
     label: "Staff",
     description: "Manage professionals",
-    icon: "staff",
+    icon: "user",
   },
   {
     to: "/admin/appointments",
@@ -49,151 +57,218 @@ const ACCOUNT_LINK = {
   to: "/account",
   label: "Account settings",
   description: "Profile and security",
-  icon: "settings",
+  icon: "shield",
 };
 
 const FOCUS = `
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
 `;
 
-const ICONS = {
-  dashboard: (
-    <>
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-    </>
-  ),
+// ============================================================
+// HELPERS
+// ============================================================
 
-  users: (
-    <>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" />
-      <path d="M16 5a3.5 3.5 0 0 1 0 7M22 20v-2a5 5 0 0 0-4-4.9" />
-    </>
-  ),
-
-  services: (
-    <>
-      <circle cx="6" cy="6" r="3" />
-      <circle cx="6" cy="18" r="3" />
-      <path d="m8.2 8.2 13 13M8.2 15.8 21 3M12 12l2 2" />
-    </>
-  ),
-
-  staff: (
-    <>
-      <rect x="3" y="7" width="18" height="14" rx="2" />
-      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-      <path d="M3 13h18M10 13v2h4v-2" />
-    </>
-  ),
-
-  calendar: (
-    <>
-      <rect x="3" y="5" width="18" height="16" rx="2" />
-      <path d="M16 3v4M8 3v4M3 10h18" />
-      <path d="m9 15 2 2 4-4" />
-    </>
-  ),
-
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </>
-  ),
-
-  settings: (
-    <>
-      <circle cx="12" cy="8" r="3.5" />
-      <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1" />
-    </>
-  ),
-
-  shield: (
-    <>
-      <path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Z" />
-      <path d="m9 12 2 2 4-4" />
-    </>
-  ),
-
-  chevron: <path d="m9 18 6-6-6-6" />,
-};
-
-function AdminIcon({ name, className = "h-5 w-5" }) {
+function getInitials(name) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-      focusable="false"
-    >
-      {ICONS[name]}
-    </svg>
+    (name || "Administrator")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "A"
   );
 }
 
-function AdminNavItem({ to, label, description, icon, end }) {
+function getActiveSection(pathname) {
+  return (
+    ADMIN_LINKS.find((link) =>
+      matchPath(
+        {
+          path: link.to,
+          end: link.end ?? false,
+        },
+        pathname,
+      ),
+    ) || ADMIN_LINKS[0]
+  );
+}
+
+// ============================================================
+// ADMIN AVATAR
+// ============================================================
+
+function AdminAvatar({ name, compact = false }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`
+        flex shrink-0 items-center justify-center
+        bg-brand font-display font-extrabold
+        tracking-tight text-brand-on
+        ${
+          compact
+            ? "h-10 w-10 rounded-xl text-sm"
+            : "h-12 w-12 rounded-xl text-lg"
+        }
+      `}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
+
+// ============================================================
+// ADMIN IDENTITY
+// ============================================================
+
+function AdminIdentity({ user }) {
+  const name = user?.name?.trim() || "Administrator";
+
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-line
+        bg-canvas p-4
+      "
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <AdminAvatar name={name} />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p title={name} className="truncate text-sm font-bold text-ink">
+            {name}
+          </p>
+
+          <p className="text-xs text-muted">Administrator</p>
+        </div>
+      </div>
+
+      {user?.email && (
+        <p title={user.email} className="truncate text-xs text-muted">
+          {user.email}
+        </p>
+      )}
+
+      <div className="flex items-center gap-2 border-t border-line pt-3">
+        <BrandIcon name="shield" size={16} className="text-success" />
+
+        <span className="text-[11px] font-semibold text-success">
+          Administrator access
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// ADMIN NAVIGATION ITEM
+// ============================================================
+
+function AdminNavItem({ to, label, description, icon, end, onNavigate }) {
   return (
     <NavLink
       to={to}
       end={end}
+      onClick={onNavigate}
       className={({ isActive }) =>
-        [
-          FOCUS,
-          "group flex min-w-0 flex-col items-center",
-          "justify-center gap-2 rounded-xl border",
-          "px-2 py-3 text-center text-xs font-semibold",
-          "transition-colors motion-reduce:transition-none",
-          "lg:min-h-[62px] lg:flex-row lg:justify-start",
-          "lg:gap-3 lg:px-3 lg:text-left lg:text-sm",
+        `
+          ${FOCUS}
+          group relative flex min-w-0
+          items-center gap-3
+          rounded-xl border px-3 py-3
+          text-left transition-colors duration-200
+          motion-reduce:transition-none
 
-          isActive
-            ? "border-brand-accent/50 bg-brand-soft !text-brand"
-            : "border-transparent !text-muted hover:bg-canvas hover:!text-ink",
-        ].join(" ")
+          ${
+            isActive
+              ? `
+                  border-brand/20
+                  bg-brand-soft !text-brand-text
+                `
+              : `
+                  border-transparent
+                  !text-muted
+                  hover:border-line
+                  hover:bg-secondary
+                  hover:!text-ink
+                `
+          }
+        `
       }
     >
       {({ isActive }) => (
         <>
-          <span
-            className={[
-              "flex h-9 w-9 shrink-0 items-center",
-              "justify-center rounded-[10px]",
+          {/* Active route indicator */}
 
-              isActive
-                ? "bg-brand text-white"
-                : "bg-canvas text-muted group-hover:text-brand",
-            ].join(" ")}
+          {isActive && (
+            <span
+              aria-hidden="true"
+              className="
+                absolute bottom-3 left-0 top-3
+                w-[3px] rounded-r-full bg-brand
+              "
+            />
+          )}
+
+          {/* Navigation icon */}
+
+          <span
+            className={`
+              flex h-10 w-10 shrink-0
+              items-center justify-center
+              rounded-[10px]
+              transition-colors duration-200
+              motion-reduce:transition-none
+
+              ${
+                isActive
+                  ? "bg-brand text-brand-on"
+                  : `
+                      bg-secondary text-muted
+                      group-hover:bg-brand-soft
+                      group-hover:text-brand-text
+                    `
+              }
+            `}
           >
-            <AdminIcon name={icon} />
+            <BrandIcon name={icon} size={20} />
           </span>
 
-          <span className="min-w-0 lg:flex-1">
-            <span className="block break-words leading-5">{label}</span>
+          {/* Navigation label */}
 
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span
-              className="
-                mt-1 hidden text-[11px] font-normal
-                leading-4 text-muted lg:block
-              "
+              className={`
+                break-words text-sm font-semibold leading-5
+                ${isActive ? "text-brand-text" : "text-ink"}
+              `}
             >
+              {label}
+            </span>
+
+            <span className="text-[11px] leading-4 text-muted">
               {description}
             </span>
           </span>
 
-          <AdminIcon
+          <BrandIcon
             name="chevron"
-            className="hidden h-4 w-4 shrink-0 text-muted/60 lg:block"
+            size={15}
+            className={`
+              shrink-0 transition-transform duration-200
+              motion-reduce:transition-none
+              ${
+                isActive
+                  ? "text-brand-text"
+                  : "text-muted group-hover:translate-x-0.5"
+              }
+            `}
           />
         </>
       )}
@@ -201,137 +276,356 @@ function AdminNavItem({ to, label, description, icon, end }) {
   );
 }
 
-function AdminIdentity({ user }) {
-  const name = user?.name?.trim() || "Administrator";
+// ============================================================
+// MANAGEMENT NAVIGATION
+// ============================================================
 
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join("") || "A";
-
+function AdminNavigation({ onNavigate }) {
   return (
-    <div
-      className="
-        flex items-center gap-3 rounded-card
-        border border-line bg-surface p-4 shadow-soft
-      "
+    <nav
+      aria-label="Administrator workspace navigation"
+      className="flex min-w-0 flex-col gap-4"
     >
-      <span
-        aria-hidden="true"
-        className="
-          flex h-12 w-12 shrink-0 items-center
-          justify-center rounded-full bg-brand
-          font-display font-bold text-white
-        "
-      >
-        {initials}
-      </span>
+      {/* Management links */}
 
-      <div className="min-w-0 flex-1">
-        <p title={name} className="truncate text-sm font-semibold text-ink">
-          {name}
-        </p>
-
-        <p className="mt-1 text-xs text-muted">Administrator</p>
-      </div>
-
-      <AdminIcon name="shield" className="h-5 w-5 shrink-0 text-brand" />
-    </div>
-  );
-}
-
-function AdminSidebar({ user }) {
-  return (
-    <aside className="flex min-w-0 flex-col gap-5">
-      {/* Workspace introduction */}
-      <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <p
           className="
-            text-[11px] font-semibold uppercase
-            tracking-eyebrow text-brand
-          "
-        >
-          Blissora management
-        </p>
-
-        <p
-          className="
-            font-display text-[28px] font-extrabold
-            leading-tight tracking-headline text-ink
-          "
-        >
-          Admin workspace.
-        </p>
-
-        <p className="text-sm leading-6 text-muted">
-          Manage your salon, professionals and customer experiences in one
-          place.
-        </p>
-      </div>
-
-      <AdminIdentity user={user} />
-
-      {/* Management navigation */}
-      <nav
-        aria-label="Administrator workspace navigation"
-        className="
-          flex flex-col gap-3 rounded-card
-          border border-line bg-surface p-2 shadow-soft
-        "
-      >
-        <p
-          className="
-            hidden px-3 pt-2 text-[10px] font-semibold
-            uppercase tracking-eyebrow text-muted lg:block
+            px-3 text-[10px] font-bold uppercase
+            tracking-[0.14em] text-muted
           "
         >
           Management
         </p>
 
-        <div
-          className="
-            grid grid-cols-2 gap-1.5
-            min-[480px]:grid-cols-3 lg:grid-cols-1
-          "
-        >
+        <div className="grid min-w-0 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
           {ADMIN_LINKS.map((link) => (
-            <AdminNavItem key={link.to} {...link} />
+            <AdminNavItem key={link.to} {...link} onNavigate={onNavigate} />
           ))}
         </div>
+      </div>
 
-        {/* Shared account settings */}
-        <div className="border-t border-line pt-2">
-          <AdminNavItem {...ACCOUNT_LINK} />
-        </div>
-      </nav>
+      {/* Shared account settings */}
 
-      {/* Payment environment */}
-      <div
+      <div className="flex min-w-0 flex-col gap-2 border-t border-line pt-4">
+        <p
+          className="
+            px-3 text-[10px] font-bold uppercase
+            tracking-[0.14em] text-muted
+          "
+        >
+          Preferences
+        </p>
+
+        <AdminNavItem {...ACCOUNT_LINK} onNavigate={onNavigate} />
+      </div>
+    </nav>
+  );
+}
+
+// ============================================================
+// WORKSPACE INTRODUCTION
+// ============================================================
+
+function WorkspaceIntroduction() {
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand" />
+
+        <span
+          className="
+            text-[10px] font-bold uppercase
+            tracking-[0.14em] text-brand-text
+          "
+        >
+          BLISSORA MANAGEMENT
+        </span>
+      </div>
+
+      <p
         className="
-          flex items-start gap-3 rounded-card
-          border border-brand-accent/30 bg-brand-soft p-4
+          font-display text-[26px]
+          font-extrabold leading-tight
+          tracking-headline text-ink
         "
       >
-        <AdminIcon
-          name="shield"
-          className="mt-0.5 h-5 w-5 shrink-0 text-brand"
-        />
+        Admin workspace
+        <span className="text-brand">.</span>
+      </p>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="text-xs font-semibold text-brand">Test environment</p>
+      <p className="text-xs leading-6 text-muted">
+        Manage your salon, professional team and customer experiences.
+      </p>
+    </div>
+  );
+}
 
-          <p className="text-xs leading-5 text-muted">
-            Payments operate in Razorpay Test Mode. Revenue figures represent
-            verified test transactions, not actual business income.
-          </p>
+// ============================================================
+// TEST ENVIRONMENT NOTICE
+// ============================================================
+
+function TestEnvironmentNotice() {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-3
+        rounded-card border border-warning/20
+        bg-warning-soft p-4
+      "
+    >
+      <div className="flex items-center gap-3">
+        <span
+          className="
+            flex h-9 w-9 shrink-0
+            items-center justify-center
+            rounded-lg bg-surface text-warning
+          "
+        >
+          <BrandIcon name="shield" size={19} />
+        </span>
+
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-xs font-bold text-warning">Test environment</p>
+
+          <span className="text-[11px] text-muted">Razorpay sandbox</span>
+        </div>
+      </div>
+
+      <p className="text-xs leading-5 text-muted">
+        Payment transactions and revenue figures are for demonstration purposes
+        only. No actual business income is generated.
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// DESKTOP SIDEBAR
+// ============================================================
+
+function AdminSidebar({ user }) {
+  return (
+    <aside
+      aria-label="Administrator sidebar"
+      className="
+        hidden min-w-0 lg:sticky lg:top-24
+        lg:flex lg:max-h-[calc(100dvh-7rem)]
+        lg:flex-col lg:gap-5
+        lg:overflow-y-auto
+        lg:overscroll-contain
+        lg:pr-1 lg:pb-2
+        [scrollbar-width:thin]
+      "
+    >
+      {/* Workspace heading */}
+
+      <WorkspaceIntroduction />
+
+      {/* Sidebar panel */}
+
+      <div
+        className="
+          flex min-w-0 flex-col gap-5
+          rounded-panel border border-line
+          bg-surface p-3 shadow-card
+        "
+      >
+        <AdminIdentity user={user} />
+
+        <AdminNavigation />
+      </div>
+
+      {/* Payment environment */}
+
+      <TestEnvironmentNotice />
+    </aside>
+  );
+}
+
+// ============================================================
+// MOBILE ADMIN NAVIGATION
+// ============================================================
+
+function MobileAdminNavigation({ user }) {
+  const location = useLocation();
+  const menuId = useId();
+
+  const [openLocationKey, setOpenLocationKey] = useState(null);
+
+  const open = openLocationKey === location.key;
+
+  const activeSection = getActiveSection(location.pathname);
+
+  const name = user?.name?.trim() || "Administrator";
+
+  function toggleMenu() {
+    setOpenLocationKey(open ? null : location.key);
+  }
+
+  function closeMenu() {
+    setOpenLocationKey(null);
+  }
+
+  return (
+    <aside
+      aria-label="Mobile administrator workspace"
+      className="flex min-w-0 flex-col gap-4 lg:hidden"
+    >
+      {/* Compact administrator identity */}
+
+      <div
+        className="
+          flex min-w-0 items-center gap-3
+          rounded-card border border-line
+          bg-surface p-4 shadow-card
+        "
+      >
+        <AdminAvatar name={name} compact />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span
+            className="
+              text-[10px] font-bold uppercase
+              tracking-[0.12em] text-brand-text
+            "
+          >
+            ADMIN WORKSPACE
+          </span>
+
+          <p className="truncate text-sm font-bold text-ink">{name}</p>
+        </div>
+
+        <span
+          className="
+            flex h-9 w-9 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="shield" size={20} />
+        </span>
+      </div>
+
+      {/* Collapsible workspace navigation */}
+
+      <div
+        className="
+          min-w-0 overflow-hidden
+          rounded-card border border-line
+          bg-surface shadow-card
+        "
+      >
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={toggleMenu}
+          className={`
+            ${FOCUS}
+            flex w-full min-w-0 items-center
+            justify-between gap-3 p-4
+            text-left transition-colors duration-200
+            hover:bg-secondary
+            focus-visible:ring-inset
+            motion-reduce:transition-none
+          `}
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span
+              className="
+                flex h-10 w-10 shrink-0
+                items-center justify-center
+                rounded-xl bg-brand text-brand-on
+              "
+            >
+              <BrandIcon name={activeSection.icon} size={21} />
+            </span>
+
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-[11px] text-muted">Current section</span>
+
+              <span className="text-sm font-bold text-ink">
+                {activeSection.label}
+              </span>
+            </span>
+          </span>
+
+          <span
+            className="
+              flex shrink-0 items-center
+              gap-2 text-muted
+            "
+          >
+            <span className="hidden text-xs font-medium min-[380px]:block">
+              {open ? "Close menu" : "Workspace menu"}
+            </span>
+
+            <span
+              className={`
+                flex h-8 w-8 items-center
+                justify-center rounded-full
+                border border-line bg-canvas
+                transition-transform duration-200
+                motion-reduce:transition-none
+
+                ${open ? "rotate-180" : ""}
+              `}
+            >
+              <BrandIcon name="down" size={17} />
+            </span>
+          </span>
+        </button>
+
+        <div id={menuId} hidden={!open}>
+          <div className="flex min-w-0 flex-col gap-4 border-t border-line p-3">
+            <AdminNavigation onNavigate={closeMenu} />
+
+            <TestEnvironmentNotice />
+          </div>
         </div>
       </div>
     </aside>
   );
 }
+
+// ============================================================
+// WORKSPACE FOOTER
+// ============================================================
+
+function AdminWorkspaceFooter() {
+  return (
+    <footer
+      className="
+        mt-8 flex min-w-0 flex-wrap
+        items-center justify-between gap-3
+        border-t border-line py-5
+      "
+    >
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand" />
+
+        <span className="text-xs font-semibold text-ink">Blissora</span>
+
+        <span className="text-xs text-muted">· Admin workspace</span>
+      </div>
+
+      <span
+        className="
+          inline-flex items-center gap-1.5
+          text-[11px] font-medium text-muted
+        "
+      >
+        <BrandIcon name="shield" size={14} />
+        Demonstration environment
+      </span>
+    </footer>
+  );
+}
+
+// ============================================================
+// MAIN ADMIN LAYOUT
+// ============================================================
 
 export default function AdminLayout() {
   const { user } = useAuth();
@@ -344,47 +638,68 @@ export default function AdminLayout() {
         supports-[height:100dvh]:min-h-dvh
       "
     >
-      {/* Accessibility */}
+      {/* Accessibility: skip navigation */}
+
       <a
         href="#admin-main-content"
         className="
-          sr-only focus:not-sr-only focus:fixed
-          focus:left-4 focus:top-4 focus:z-[100]
-          focus:rounded-lg focus:bg-brand
-          focus:px-5 focus:py-3 focus:text-sm
-          focus:font-semibold focus:text-white
+          sr-only
+          focus:not-sr-only focus:fixed
+          focus:left-4 focus:top-4
+          focus:z-[100] focus:rounded-xl
+          focus:bg-brand focus:px-5 focus:py-3
+          focus:text-sm focus:font-semibold
+          focus:!text-brand-on
         "
       >
         Skip to main content
       </a>
 
+      {/* Shared application navbar */}
+
       <TopNav />
 
-      {/* Admin workspace container */}
+      {/* Administrator workspace */}
+
       <div
         className="
-          mx-auto w-full max-w-content flex-1
-          px-4 py-6 sm:px-6 sm:py-10
-          lg:px-10 lg:py-10
+          mx-auto w-full max-w-[1600px] flex-1
+          px-4 py-6
+          sm:px-6 sm:py-8
+          lg:px-8 lg:py-10
+          xl:px-10
         "
       >
         <div
           className="
-            grid min-w-0 items-start gap-8
-            lg:grid-cols-[16rem_minmax(0,1fr)]
-            lg:gap-8 xl:gap-10
+            grid min-w-0 items-start gap-6
+            lg:grid-cols-[248px_minmax(0,1fr)]
+            lg:gap-7
+            xl:grid-cols-[264px_minmax(0,1fr)]
+            xl:gap-9
           "
         >
+          {/* Desktop navigation */}
+
           <AdminSidebar user={user} />
 
-          {/* Nested administrative pages */}
-          <main
-            id="admin-main-content"
-            tabIndex={-1}
-            className="min-w-0 scroll-mt-24"
-          >
-            <Outlet />
-          </main>
+          {/* Mobile and tablet navigation */}
+
+          <MobileAdminNavigation user={user} />
+
+          {/* Administrative pages */}
+
+          <div className="min-w-0">
+            <main
+              id="admin-main-content"
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-28"
+            >
+              <Outlet />
+            </main>
+
+            <AdminWorkspaceFooter />
+          </div>
         </div>
       </div>
     </div>

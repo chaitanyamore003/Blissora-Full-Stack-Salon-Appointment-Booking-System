@@ -3,7 +3,6 @@
 const express = require("express");
 
 const requireAuth = require("../middlewares/auth.middleware");
-
 const requireRole = require("../middlewares/role.middleware");
 
 const {
@@ -14,54 +13,38 @@ const {
 
 const {
   appointmentIdSchema,
-  createAppointmentSchema,
-  cancelAppointmentSchema,
-  rescheduleAppointmentSchema,
   listAppointmentsQuerySchema,
+  updateAppointmentStatusSchema,
 } = require("../validators/appointment.validator");
 
 const controller = require("../controllers/appointment.controller");
 
 const router = express.Router();
 
+// Staff-only access
 router.use(requireAuth);
-router.use(requireRole("CUSTOMER"));
+router.use(requireRole("STAFF"));
 
-// Create appointment
-router.post(
-  "/",
-  validateBody(createAppointmentSchema),
-  controller.createAppointmentController,
-);
-
-// List customer appointments
+// List assigned appointments
 router.get(
   "/",
   validateQuery(listAppointmentsQuerySchema),
-  controller.listCustomerAppointmentsController,
+  controller.listStaffAppointmentsController,
 );
 
-// Get appointment details
+// Get assigned appointment details
 router.get(
   "/:id",
   validateParams(appointmentIdSchema),
-  controller.getCustomerAppointmentController,
+  controller.getStaffAppointmentController,
 );
 
-// Cancel appointment
+// Mark appointment as completed or no-show
 router.patch(
-  "/:id/cancel",
+  "/:id/status",
   validateParams(appointmentIdSchema),
-  validateBody(cancelAppointmentSchema),
-  controller.cancelAppointmentController,
-);
-
-// Reschedule appointment
-router.patch(
-  "/:id/reschedule",
-  validateParams(appointmentIdSchema),
-  validateBody(rescheduleAppointmentSchema),
-  controller.rescheduleAppointmentController,
+  validateBody(updateAppointmentStatusSchema),
+  controller.updateStaffAppointmentStatusController,
 );
 
 module.exports = router;

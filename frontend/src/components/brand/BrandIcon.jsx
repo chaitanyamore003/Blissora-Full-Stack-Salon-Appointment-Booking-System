@@ -114,17 +114,23 @@ const paths = {
   ),
 };
 
-export default function BrandIcon({ name, size = 20, className = "" }) {
+export default function BrandIcon({
+  name,
+  size = 20,
+  className = "",
+  strokeWidth = 1.65,
+}) {
   return (
     <svg
-      className={className}
+      className={`inline-block shrink-0 ${className}`}
       aria-hidden="true"
+      focusable="false"
       width={size}
       height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.65"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

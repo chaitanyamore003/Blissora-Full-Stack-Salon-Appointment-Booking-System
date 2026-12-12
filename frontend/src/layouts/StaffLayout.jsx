@@ -1,161 +1,258 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useId, useState } from "react";
+
+import { NavLink, Outlet, useLocation, matchPath } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 
 import TopNav from "../components/layout/TopNav";
+import BrandIcon from "../components/brand/BrandIcon";
 
 import "../styles/blissora-ui.css";
+
+// ============================================================
+// STAFF WORKSPACE NAVIGATION
+// ============================================================
 
 const WORKSPACE_LINKS = [
   {
     to: "/staff/dashboard",
     label: "Dashboard",
     description: "Your workspace overview",
-    icon: "dashboard",
+    icon: "grid",
     end: true,
   },
   {
     to: "/staff/appointments",
     label: "Appointments",
-    description: "Manage assigned appointments",
+    description: "Manage assigned bookings",
     icon: "calendar",
   },
   {
     to: "/staff/reviews",
     label: "Reviews",
     description: "View customer feedback",
-    icon: "star",
-  },
-  {
-    to: "/account",
-    label: "Account settings",
-    description: "Profile and security",
-    icon: "user",
+    icon: "heart",
   },
 ];
 
-const FOCUS = `
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
-`;
-
-const ICONS = {
-  dashboard: (
-    <>
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-    </>
-  ),
-
-  calendar: (
-    <>
-      <rect x="3" y="5" width="18" height="16" rx="2" />
-      <path d="M16 3v4M8 3v4M3 10h18" />
-      <path d="m9 15 2 2 4-4" />
-    </>
-  ),
-
-  star: (
-    <path d="m12 3 2.8 5.7 6.3.9-4.55 4.45 1.07 6.3L12 17.4l-5.62 2.95 1.07-6.3L2.9 9.6l6.3-.9L12 3Z" />
-  ),
-
-  user: (
-    <>
-      <circle cx="12" cy="8" r="3.5" />
-      <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1" />
-    </>
-  ),
-
-  chevron: <path d="m9 18 6-6-6-6" />,
-
-  workspace: (
-    <>
-      <rect x="3" y="7" width="18" height="14" rx="2" />
-      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-      <path d="M3 13h18M10 13v2h4v-2" />
-    </>
-  ),
+const ACCOUNT_LINK = {
+  to: "/account",
+  label: "Account settings",
+  description: "Profile and security",
+  icon: "shield",
 };
 
-function WorkspaceIcon({ name, className = "h-5 w-5" }) {
+const FOCUS = `
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
+`;
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+function getInitials(name) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-      focusable="false"
-    >
-      {ICONS[name]}
-    </svg>
+    (name || "Staff member")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "S"
   );
 }
 
-function WorkspaceNavItem({ to, label, description, icon, end }) {
+function getActiveSection(pathname) {
+  return (
+    WORKSPACE_LINKS.find((link) =>
+      matchPath(
+        {
+          path: link.to,
+          end: link.end ?? false,
+        },
+        pathname,
+      ),
+    ) || WORKSPACE_LINKS[0]
+  );
+}
+
+// ============================================================
+// STAFF AVATAR
+// ============================================================
+
+function StaffAvatar({ name, compact = false }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`
+        flex shrink-0 items-center justify-center
+        bg-brand font-display font-extrabold
+        tracking-tight text-brand-on
+        ${
+          compact
+            ? "h-10 w-10 rounded-xl text-sm"
+            : "h-12 w-12 rounded-xl text-lg"
+        }
+      `}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
+
+// ============================================================
+// STAFF IDENTITY
+// ============================================================
+
+function StaffIdentity({ user }) {
+  const name = user?.name?.trim() || "Staff member";
+
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-line
+        bg-canvas p-4
+      "
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <StaffAvatar name={name} />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p title={name} className="truncate text-sm font-bold text-ink">
+            {name}
+          </p>
+
+          <p className="text-xs text-muted">Staff member</p>
+        </div>
+      </div>
+
+      {user?.email && (
+        <p title={user.email} className="truncate text-xs text-muted">
+          {user.email}
+        </p>
+      )}
+
+      <div className="flex items-center gap-2 border-t border-line pt-3">
+        <BrandIcon name="scissors" size={16} className="text-brand-text" />
+
+        <span className="text-[11px] font-semibold text-brand-text">
+          Salon professional
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// WORKSPACE NAVIGATION ITEM
+// ============================================================
+
+function WorkspaceNavItem({ to, label, description, icon, end, onNavigate }) {
   return (
     <NavLink
       to={to}
       end={end}
+      onClick={onNavigate}
       className={({ isActive }) =>
-        [
-          FOCUS,
+        `
+          ${FOCUS}
+          group relative flex min-w-0
+          items-center gap-3
+          rounded-xl border px-3 py-3
+          text-left transition-colors duration-200
+          motion-reduce:transition-none
 
-          "group flex min-w-0 flex-col items-center",
-          "justify-center gap-2 rounded-xl border",
-          "px-2 py-3 text-center text-xs font-semibold",
-          "transition-colors duration-200",
-          "motion-reduce:transition-none",
-
-          "lg:min-h-[64px] lg:flex-row lg:justify-start",
-          "lg:gap-3 lg:px-3 lg:text-left lg:text-sm",
-
-          isActive
-            ? "border-brand-accent/50 bg-brand-soft !text-brand"
-            : "border-transparent !text-muted hover:bg-canvas hover:!text-ink",
-        ].join(" ")
+          ${
+            isActive
+              ? `
+                  border-brand/20
+                  bg-brand-soft !text-brand-text
+                `
+              : `
+                  border-transparent
+                  !text-muted
+                  hover:border-line
+                  hover:bg-secondary
+                  hover:!text-ink
+                `
+          }
+        `
       }
     >
       {({ isActive }) => (
         <>
-          <span
-            className={[
-              "flex h-9 w-9 shrink-0 items-center",
-              "justify-center rounded-[10px]",
+          {/* Active route indicator */}
 
-              isActive
-                ? "bg-brand text-white"
-                : "bg-canvas text-muted group-hover:text-brand",
-            ].join(" ")}
+          {isActive && (
+            <span
+              aria-hidden="true"
+              className="
+                absolute bottom-3 left-0 top-3
+                w-[3px] rounded-r-full bg-brand
+              "
+            />
+          )}
+
+          {/* Navigation icon */}
+
+          <span
+            className={`
+              flex h-10 w-10 shrink-0
+              items-center justify-center
+              rounded-[10px]
+              transition-colors duration-200
+              motion-reduce:transition-none
+
+              ${
+                isActive
+                  ? "bg-brand text-brand-on"
+                  : `
+                      bg-secondary text-muted
+                      group-hover:bg-brand-soft
+                      group-hover:text-brand-text
+                    `
+              }
+            `}
           >
-            <WorkspaceIcon name={icon} />
+            <BrandIcon name={icon} size={20} />
           </span>
 
-          <span className="min-w-0 lg:flex-1">
-            <span className="block break-words leading-5">{label}</span>
+          {/* Navigation label */}
 
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span
-              className="
-                mt-1 hidden text-[11px]
-                font-normal leading-4 text-muted lg:block
-              "
+              className={`
+                break-words text-sm
+                font-semibold leading-5
+                ${isActive ? "text-brand-text" : "text-ink"}
+              `}
             >
+              {label}
+            </span>
+
+            <span className="text-[11px] leading-4 text-muted">
               {description}
             </span>
           </span>
 
-          <WorkspaceIcon
+          <BrandIcon
             name="chevron"
-            className="
-              hidden h-4 w-4 shrink-0
-              text-muted/60 lg:block
-            "
+            size={15}
+            className={`
+              shrink-0 transition-transform duration-200
+              motion-reduce:transition-none
+              motion-reduce:transform-none
+              ${
+                isActive
+                  ? "text-brand-text"
+                  : "text-muted group-hover:translate-x-0.5"
+              }
+            `}
           />
         </>
       )}
@@ -163,110 +260,155 @@ function WorkspaceNavItem({ to, label, description, icon, end }) {
   );
 }
 
-function StaffSidebar({ user }) {
-  const name = user?.name?.trim() || "Staff member";
+// ============================================================
+// STAFF NAVIGATION
+// ============================================================
 
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join("") || "S";
-
+function StaffNavigation({ onNavigate }) {
   return (
-    <aside className="flex min-w-0 flex-col gap-5">
-      {/* Workspace heading */}
-      <div className="flex flex-col gap-2">
+    <nav
+      aria-label="Staff workspace navigation"
+      className="flex min-w-0 flex-col gap-4"
+    >
+      {/* Workspace links */}
+
+      <div className="flex min-w-0 flex-col gap-2">
         <p
           className="
-            text-[11px] font-semibold uppercase
-            tracking-eyebrow text-brand
+            px-3 text-[10px] font-bold uppercase
+            tracking-[0.14em] text-muted
           "
         >
-          Blissora professional
+          Workspace
         </p>
 
-        <p
-          className="
-            font-display text-[28px] font-extrabold
-            leading-tight tracking-headline text-ink
-          "
-        >
-          Staff workspace.
-        </p>
-
-        <p className="text-sm leading-6 text-muted">
-          Manage your appointments and customer experiences.
-        </p>
+        <div className="grid min-w-0 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+          {WORKSPACE_LINKS.map((link) => (
+            <WorkspaceNavItem key={link.to} {...link} onNavigate={onNavigate} />
+          ))}
+        </div>
       </div>
 
-      {/* Authenticated staff identity */}
-      <div
-        className="
-          flex items-center gap-3 rounded-card
-          border border-line bg-surface p-4 shadow-soft
-        "
-      >
-        <span
-          aria-hidden="true"
+      {/* Account preferences */}
+
+      <div className="flex min-w-0 flex-col gap-2 border-t border-line pt-4">
+        <p
           className="
-            flex h-12 w-12 shrink-0 items-center
-            justify-center rounded-full bg-brand-soft
-            font-display font-bold text-brand
+            px-3 text-[10px] font-bold uppercase
+            tracking-[0.14em] text-muted
           "
         >
-          {initials}
+          Preferences
+        </p>
+
+        <WorkspaceNavItem {...ACCOUNT_LINK} onNavigate={onNavigate} />
+      </div>
+    </nav>
+  );
+}
+
+// ============================================================
+// WORKSPACE INTRODUCTION
+// ============================================================
+
+function WorkspaceIntroduction() {
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand" />
+
+        <span
+          className="
+            text-[10px] font-bold uppercase
+            tracking-[0.14em] text-brand-text
+          "
+        >
+          BLISSORA PROFESSIONAL
+        </span>
+      </div>
+
+      <p
+        className="
+          font-display text-[26px]
+          font-extrabold leading-tight
+          tracking-headline text-ink
+        "
+      >
+        Staff workspace
+        <span className="text-brand">.</span>
+      </p>
+
+      <p className="text-xs leading-6 text-muted">
+        Manage your appointments, customer feedback and professional account.
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// WORKSPACE INFORMATION
+// ============================================================
+
+function WorkspaceInformation() {
+  return (
+    <aside
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-line
+        bg-surface p-4
+      "
+    >
+      {/* Appointment timezone */}
+
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          className="
+            flex h-9 w-9 shrink-0
+            items-center justify-center
+            rounded-lg bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="clock" size={19} />
         </span>
 
-        <div className="min-w-0 flex-1">
-          <p title={name} className="truncate text-sm font-semibold text-ink">
-            {name}
-          </p>
-
-          <p className="mt-1 text-xs text-muted">Staff member</p>
-        </div>
-
-        <WorkspaceIcon
-          name="workspace"
-          className="h-5 w-5 shrink-0 text-brand"
-        />
-      </div>
-
-      {/* Responsive workspace navigation */}
-      <nav
-        aria-label="Staff workspace navigation"
-        className="
-          grid grid-cols-2 gap-1.5 rounded-card
-          border border-line bg-surface p-2 shadow-soft
-          min-[480px]:grid-cols-4 lg:grid-cols-1
-        "
-      >
-        {WORKSPACE_LINKS.map((link) => (
-          <WorkspaceNavItem key={link.to} {...link} />
-        ))}
-      </nav>
-
-      {/* Workspace information */}
-      <div
-        className="
-          hidden items-start gap-3 border-t
-          border-line px-1 pt-5 lg:flex
-        "
-      >
-        <WorkspaceIcon
-          name="calendar"
-          className="mt-0.5 h-4 w-4 shrink-0 text-brand"
-        />
-
-        <div className="flex flex-col gap-1">
-          <p className="text-xs font-semibold text-ink">
-            Appointment management
-          </p>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="text-xs font-bold text-ink">Appointment timezone</p>
 
           <p className="text-xs leading-5 text-muted">
-            All appointment times are displayed in IST. Keep your assigned
-            appointment statuses up to date.
+            All appointment times are displayed in Indian Standard Time (IST).
+          </p>
+
+          <span
+            className="
+              self-start rounded-full
+              bg-secondary px-2.5 py-1
+              text-[10px] font-semibold text-muted
+            "
+          >
+            UTC +5:30
+          </span>
+        </div>
+      </div>
+
+      {/* Staff responsibilities */}
+
+      <div className="flex min-w-0 items-start gap-3 border-t border-line pt-4">
+        <span
+          className="
+            flex h-9 w-9 shrink-0
+            items-center justify-center
+            rounded-lg bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="calendar" size={19} />
+        </span>
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="text-xs font-bold text-ink">Appointment management</p>
+
+          <p className="text-xs leading-5 text-muted">
+            Keep your assigned appointments up to date by recording completed
+            visits and no-shows.
           </p>
         </div>
       </div>
@@ -274,8 +416,236 @@ function StaffSidebar({ user }) {
   );
 }
 
+// ============================================================
+// DESKTOP STAFF SIDEBAR
+// ============================================================
+
+function StaffSidebar({ user }) {
+  return (
+    <aside
+      aria-label="Staff sidebar"
+      className="
+        hidden min-w-0 lg:sticky lg:top-24
+        lg:flex lg:max-h-[calc(100dvh-7rem)]
+        lg:flex-col lg:gap-5
+        lg:overflow-y-auto
+        lg:overscroll-contain
+        lg:pr-1 lg:pb-2
+        [scrollbar-width:thin]
+      "
+    >
+      {/* Workspace heading */}
+
+      <WorkspaceIntroduction />
+
+      {/* Professional identity and navigation */}
+
+      <div
+        className="
+          flex min-w-0 shrink-0 flex-col gap-5
+          rounded-panel border border-line
+          bg-surface p-3 shadow-card
+        "
+      >
+        <StaffIdentity user={user} />
+
+        <StaffNavigation />
+      </div>
+
+      {/* Workspace guidance */}
+
+      <WorkspaceInformation />
+    </aside>
+  );
+}
+
+// ============================================================
+// MOBILE STAFF NAVIGATION
+// ============================================================
+
+function MobileStaffNavigation({ user, pathname }) {
+  const menuId = useId();
+
+  const [open, setOpen] = useState(false);
+
+  const activeSection = getActiveSection(pathname);
+
+  const name = user?.name?.trim() || "Staff member";
+
+  function closeMenu() {
+    setOpen(false);
+  }
+
+  return (
+    <aside
+      aria-label="Mobile staff workspace"
+      className="flex min-w-0 flex-col gap-4 lg:hidden"
+    >
+      {/* Compact professional identity */}
+
+      <div
+        className="
+          flex min-w-0 items-center gap-3
+          rounded-card border border-line
+          bg-surface p-4 shadow-card
+        "
+      >
+        <StaffAvatar name={name} compact />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span
+            className="
+              text-[10px] font-bold uppercase
+              tracking-[0.12em] text-brand-text
+            "
+          >
+            STAFF WORKSPACE
+          </span>
+
+          <p title={name} className="truncate text-sm font-bold text-ink">
+            {name}
+          </p>
+        </div>
+
+        <span
+          className="
+            flex h-9 w-9 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="scissors" size={20} />
+        </span>
+      </div>
+
+      {/* Collapsible workspace menu */}
+
+      <div
+        className="
+          min-w-0 overflow-hidden
+          rounded-card border border-line
+          bg-surface shadow-card
+        "
+      >
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => setOpen((previous) => !previous)}
+          className={`
+            ${FOCUS}
+            flex w-full min-w-0 items-center
+            justify-between gap-3 p-4
+            text-left transition-colors duration-200
+            hover:bg-secondary
+            focus-visible:ring-inset
+            motion-reduce:transition-none
+          `}
+        >
+          {/* Currently selected workspace section */}
+
+          <span className="flex min-w-0 items-center gap-3">
+            <span
+              className="
+                flex h-10 w-10 shrink-0
+                items-center justify-center
+                rounded-xl bg-brand text-brand-on
+              "
+            >
+              <BrandIcon name={activeSection.icon} size={21} />
+            </span>
+
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-[11px] text-muted">Current section</span>
+
+              <span className="break-words text-sm font-bold text-ink">
+                {activeSection.label}
+              </span>
+            </span>
+          </span>
+
+          {/* Expand / collapse indicator */}
+
+          <span
+            className="
+              flex shrink-0 items-center
+              gap-2 text-muted
+            "
+          >
+            <span className="hidden text-xs font-medium min-[380px]:block">
+              {open ? "Close menu" : "Workspace menu"}
+            </span>
+
+            <span
+              className={`
+                flex h-8 w-8 items-center
+                justify-center rounded-full
+                border border-line bg-canvas
+                transition-transform duration-200
+                motion-reduce:transition-none
+                ${open ? "rotate-180" : ""}
+              `}
+            >
+              <BrandIcon name="down" size={17} />
+            </span>
+          </span>
+        </button>
+
+        {/* Expanded workspace navigation */}
+
+        <div id={menuId} hidden={!open}>
+          <div className="flex min-w-0 flex-col gap-4 border-t border-line p-3">
+            <StaffNavigation onNavigate={closeMenu} />
+
+            <WorkspaceInformation />
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+// ============================================================
+// WORKSPACE FOOTER
+// ============================================================
+
+function StaffWorkspaceFooter() {
+  return (
+    <footer
+      className="
+        mt-8 flex min-w-0 flex-wrap
+        items-center justify-between gap-3
+        border-t border-line py-5
+      "
+    >
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand" />
+
+        <span className="text-xs font-semibold text-ink">Blissora</span>
+
+        <span className="text-xs text-muted">· Staff workspace</span>
+      </div>
+
+      <span
+        className="
+          inline-flex items-center gap-1.5
+          text-[11px] font-medium text-muted
+        "
+      >
+        <BrandIcon name="clock" size={14} />
+        All appointment times in IST
+      </span>
+    </footer>
+  );
+}
+
+// ============================================================
+// MAIN STAFF LAYOUT
+// ============================================================
+
 export default function StaffLayout() {
   const { user } = useAuth();
+  const location = useLocation();
 
   return (
     <div
@@ -285,47 +655,72 @@ export default function StaffLayout() {
         supports-[height:100dvh]:min-h-dvh
       "
     >
-      {/* Accessibility */}
+      {/* Accessibility: skip navigation */}
+
       <a
         href="#staff-main-content"
         className="
-          sr-only focus:not-sr-only focus:fixed
-          focus:left-4 focus:top-4 focus:z-[100]
-          focus:rounded-lg focus:bg-brand
-          focus:px-5 focus:py-3 focus:text-sm
-          focus:font-semibold focus:text-white
+          sr-only
+          focus:not-sr-only focus:fixed
+          focus:left-4 focus:top-4
+          focus:z-[100] focus:rounded-xl
+          focus:bg-brand focus:px-5 focus:py-3
+          focus:text-sm focus:font-semibold
+          focus:!text-brand-on
         "
       >
         Skip to main content
       </a>
 
+      {/* Shared application navbar */}
+
       <TopNav />
 
-      {/* Workspace container */}
+      {/* Staff workspace */}
+
       <div
         className="
-          mx-auto w-full max-w-content flex-1
-          px-4 py-6 sm:px-6 sm:py-10
-          lg:px-10 lg:py-10
+          mx-auto w-full max-w-[1600px] flex-1
+          px-4 py-6
+          sm:px-6 sm:py-8
+          lg:px-8 lg:py-10
+          xl:px-10
         "
       >
         <div
           className="
-            grid min-w-0 items-start gap-8
-            lg:grid-cols-[16rem_minmax(0,1fr)]
-            lg:gap-8 xl:gap-12
+            grid min-w-0 items-start gap-6
+            lg:grid-cols-[248px_minmax(0,1fr)]
+            lg:gap-7
+            xl:grid-cols-[264px_minmax(0,1fr)]
+            xl:gap-9
           "
         >
+          {/* Desktop sidebar */}
+
           <StaffSidebar user={user} />
 
+          {/* Mobile and tablet navigation */}
+
+          <MobileStaffNavigation
+            key={location.pathname}
+            user={user}
+            pathname={location.pathname}
+          />
+
           {/* Nested staff pages */}
-          <main
-            id="staff-main-content"
-            tabIndex={-1}
-            className="min-w-0 scroll-mt-24"
-          >
-            <Outlet />
-          </main>
+
+          <div className="min-w-0">
+            <main
+              id="staff-main-content"
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-28"
+            >
+              <Outlet />
+            </main>
+
+            <StaffWorkspaceFooter />
+          </div>
         </div>
       </div>
     </div>

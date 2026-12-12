@@ -9,46 +9,44 @@ import {
 
 import { getErrorInfo } from "../../../api/client.api";
 import { useToast } from "../../../context/ToastContext";
+
 import BrandIcon from "../../brand/BrandIcon";
+import Button from "../../shared/Button";
+import FormError from "../../auth/FormError";
 
 import { formatBookingDate, getSalonDate } from "../../../utils/booking";
 
 const PAGE_SIZE = 10;
 
 const CARD = `
-  flex min-w-0 flex-col gap-4 rounded-card
-  border border-line bg-surface p-5 shadow-soft
+  flex min-w-0 flex-col gap-6
+  rounded-panel border border-line
+  bg-surface p-5 text-ink
+  shadow-card sm:p-6
 `;
 
 const FIELD = `
-  min-h-[44px] w-full rounded-xl border border-line
-  bg-surface px-3 py-2.5 text-sm text-ink
-  outline-none focus:border-brand
-  focus:ring-2 focus:ring-brand-accent/30
+  block min-h-[46px] w-full min-w-0
+  rounded-xl border border-line
+  bg-canvas px-4 py-3
+  font-sans text-sm text-ink
+  caret-brand placeholder:text-placeholder
+  transition-colors duration-200
+  hover:border-line-strong
+  focus:border-brand
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
+  disabled:cursor-not-allowed
   disabled:opacity-50
+  motion-reduce:transition-none
 `;
 
-const PRIMARY = `
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl bg-brand px-4 py-2.5
-  text-sm font-semibold !text-white
-  transition-colors hover:bg-brand-hover
-  disabled:cursor-not-allowed disabled:opacity-50
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
-`;
-
-const SECONDARY = `
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl border border-line bg-surface
-  px-4 py-2.5 text-sm font-semibold !text-ink
-  transition-colors hover:border-brand-accent
-  hover:bg-brand-soft disabled:opacity-50
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
-`;
-
-const DANGER = `${PRIMARY} !bg-danger hover:opacity-90`;
+// ============================================================
+// HELPERS
+// ============================================================
 
 function errorMessage(error, fallback) {
   return (
@@ -68,21 +66,36 @@ function validDate(value) {
   );
 }
 
-function ErrorNotice({ message }) {
-  if (!message) return null;
+// ============================================================
+// INFORMATION NOTICE
+// ============================================================
 
+function InformationNotice({ title, children }) {
   return (
-    <p
-      role="alert"
-      className="rounded-xl bg-danger-soft p-4 text-sm text-danger"
+    <div
+      className="
+        flex items-start gap-3
+        rounded-xl border border-brand/10
+        bg-brand-soft p-4
+      "
     >
-      {message}
-    </p>
+      <BrandIcon
+        name="info"
+        size={19}
+        className="mt-0.5 shrink-0 text-brand-text"
+      />
+
+      <div className="flex min-w-0 flex-col gap-1">
+        {title && <p className="text-xs font-bold text-brand-text">{title}</p>}
+
+        <p className="text-xs leading-5 text-muted">{children}</p>
+      </div>
+    </div>
   );
 }
 
 // ============================================================
-// CREATE AND EDIT HOLIDAY
+// CREATE / EDIT HOLIDAY
 // ============================================================
 
 function HolidayForm({ holiday, busy, error, onSave, onCancel }) {
@@ -106,6 +119,7 @@ function HolidayForm({ holiday, busy, error, onSave, onCancel }) {
 
     if (reason.trim().length > 255) {
       setValidationError("The reason cannot exceed 255 characters.");
+
       return;
     }
 
@@ -121,23 +135,48 @@ function HolidayForm({ holiday, busy, error, onSave, onCancel }) {
     <form
       onSubmit={handleSubmit}
       className="
-        flex flex-col gap-4 rounded-xl border
-        border-brand-accent/50 bg-brand-soft/40 p-4
+        flex min-w-0 flex-col gap-5
+        rounded-card border border-line-strong
+        bg-canvas p-5 sm:p-6
       "
     >
-      <div className="flex flex-col gap-2">
-        <h3 className="font-display !text-lg !font-extrabold text-ink">
-          {editing ? "Edit salon holiday" : "Add salon holiday"}
-        </h3>
+      {/* Form heading */}
 
-        <p className="text-sm leading-6 text-muted">
-          Configure a date on which the salon will be closed.
-        </p>
-      </div>
+      <header className="flex items-start gap-4">
+        <div
+          className="
+            flex h-11 w-11 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="calendar" size={22} />
+        </div>
 
-      <fieldset disabled={busy} className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3
+            className="
+              font-display !text-lg
+              !font-extrabold !text-ink
+            "
+          >
+            {editing ? "Edit salon holiday" : "Add salon holiday"}
+          </h3>
+
+          <p className="text-sm leading-6 text-muted">
+            Configure a date on which the salon will be closed.
+          </p>
+        </div>
+      </header>
+
+      {/* Form fields */}
+
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
         <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">Holiday date *</span>
+          <span className="text-sm font-semibold text-ink">
+            Holiday date
+            <span className="ml-1 text-brand-text">*</span>
+          </span>
 
           <input
             type="date"
@@ -151,9 +190,13 @@ function HolidayForm({ holiday, busy, error, onSave, onCancel }) {
           />
         </label>
 
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">
-            Closure reason (optional)
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-ink">
+              Closure reason
+            </span>
+
+            <span className="text-xs text-muted">Optional</span>
           </span>
 
           <textarea
@@ -165,98 +208,116 @@ function HolidayForm({ holiday, busy, error, onSave, onCancel }) {
               setValidationError("");
             }}
             placeholder="Public holiday, festival or salon maintenance..."
-            className={`${FIELD} resize-y`}
+            className={`${FIELD} resize-y leading-6`}
           />
 
-          <span className="self-end text-xs text-muted">
-            {reason.length}/255
+          <span className="self-end text-xs tabular-nums text-muted">
+            {reason.length} / 255
           </span>
         </label>
       </fieldset>
 
-      <ErrorNotice message={validationError || error} />
+      <FormError message={validationError || error} />
 
-      <div className="flex items-start gap-2 rounded-xl bg-surface p-3">
-        <span className="shrink-0 text-brand">
-          <BrandIcon name="info" size={18} />
-        </span>
+      <InformationNotice title="Appointment availability">
+        New bookings will be unavailable on this date. Review existing
+        appointments separately before changing salon closures.
+      </InformationNotice>
 
-        <p className="text-xs leading-5 text-muted">
-          New bookings will be unavailable on this date. Review existing
-          appointments separately before changing salon closures.
-        </p>
-      </div>
+      {/* Form actions */}
 
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={busy} className={PRIMARY}>
-          <BrandIcon name="check" size={17} />
+      <div
+        className="
+          flex flex-col gap-3
+          border-t border-line pt-5
+          sm:flex-row
+        "
+      >
+        <Button type="submit" loading={busy} disabled={busy}>
+          {!busy && <BrandIcon name="check" size={17} />}
 
           {busy
             ? "Saving holiday..."
             : editing
               ? "Save changes"
               : "Add holiday"}
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="secondary"
           disabled={busy}
           onClick={onCancel}
-          className={SECONDARY}
         >
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
 }
 
 // ============================================================
-// HOLIDAY REMOVAL CONFIRMATION
+// DELETE CONFIRMATION
 // ============================================================
 
 function DeleteConfirmation({ holiday, busy, error, onConfirm, onCancel }) {
   return (
     <section
       className="
-      flex flex-col gap-4 rounded-xl
-      border border-danger/20 bg-danger-soft p-4
-    "
+        flex min-w-0 flex-col gap-5
+        rounded-card border border-danger/20
+        bg-danger-soft p-5
+      "
     >
-      <h3 className="font-display !text-lg !font-extrabold text-danger">
-        Remove salon holiday?
-      </h3>
+      <div className="flex items-start gap-3">
+        <div
+          className="
+            flex h-11 w-11 shrink-0
+            items-center justify-center
+            rounded-xl bg-surface text-danger
+          "
+        >
+          <BrandIcon name="info" size={22} />
+        </div>
 
-      <p className="text-sm leading-6 text-ink">
-        Remove the configured salon closure for{" "}
-        <strong>{formatBookingDate(holiday.date)}</strong>?
-      </p>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3
+            className="
+              font-display !text-lg
+              !font-extrabold !text-danger
+            "
+          >
+            Remove salon holiday?
+          </h3>
 
-      <p className="text-xs leading-5 text-muted">
-        Booking availability will again depend on regular operating hours, staff
-        schedules and existing appointments.
-      </p>
+          <p className="text-sm leading-6 text-ink">
+            Remove the configured salon closure for{" "}
+            <strong>{formatBookingDate(holiday.date)}</strong>?
+          </p>
 
-      <ErrorNotice message={error} />
+          <p className="text-xs leading-5 text-muted">
+            Booking availability will again depend on regular operating hours,
+            staff schedules and existing appointments.
+          </p>
+        </div>
+      </div>
 
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
+      <FormError message={error} />
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button
+          variant="danger"
+          loading={busy}
           disabled={busy}
           onClick={onConfirm}
-          className={DANGER}
+          className="!border-danger"
         >
           {busy ? "Removing..." : "Confirm removal"}
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-          className={SECONDARY}
-        >
+        <Button variant="secondary" disabled={busy} onClick={onCancel}>
           Keep holiday
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -271,84 +332,235 @@ function HolidayCard({ holiday, disabled, onEdit, onDelete }) {
 
   const upcoming = holiday.date >= today;
 
+  const status =
+    holiday.date === today ? "Today" : upcoming ? "Upcoming" : "Past";
+
+  const month = new Intl.DateTimeFormat("en-IN", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${holiday.date}T00:00:00Z`));
+
   return (
     <article
       className="
-      flex flex-col gap-4 rounded-xl
-      border border-line bg-surface p-4
-    "
+        flex min-w-0 flex-col gap-5
+        rounded-card border border-line
+        bg-canvas p-4
+        transition-colors duration-200
+        hover:border-line-strong
+        motion-reduce:transition-none
+      "
     >
-      <div className="flex items-start gap-3">
+      {/* Holiday details */}
+
+      <div className="flex items-start gap-4">
+        {/* Calendar date */}
+
         <div
+          aria-hidden="true"
           className="
-          flex h-12 w-12 shrink-0 flex-col
-          items-center justify-center
-          rounded-xl bg-brand-soft text-brand
-        "
+            flex h-[68px] w-[58px] shrink-0
+            flex-col items-center justify-center
+            overflow-hidden rounded-xl
+            border border-line bg-surface
+          "
         >
-          <span className="font-display text-lg font-extrabold">
+          <span
+            className="
+              w-full bg-brand py-1
+              text-center text-[10px]
+              font-bold uppercase tracking-wider
+              text-brand-on
+            "
+          >
+            {month}
+          </span>
+
+          <span
+            className="
+              flex flex-1 items-center
+              font-display text-2xl
+              font-extrabold tracking-tight text-ink
+            "
+          >
             {holiday.date.slice(8, 10)}
           </span>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h3 className="!text-sm !font-bold text-ink">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h3
+            className="
+              font-display !text-base
+              !font-bold !text-ink
+            "
+          >
             {formatBookingDate(holiday.date)}
           </h3>
 
-          <p className="break-words text-sm leading-6 text-muted">
+          <p
+            className="
+              whitespace-pre-line break-words
+              text-sm leading-6 text-muted
+            "
+          >
             {holiday.reason || "Salon holiday"}
           </p>
 
-          <div className="flex flex-wrap gap-2">
+          {/* Holiday status */}
+
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className="
-              rounded-full bg-danger-soft
-              px-2.5 py-1 text-xs font-semibold text-danger
-            "
+                inline-flex items-center gap-1.5
+                rounded-full bg-danger-soft
+                px-2.5 py-1
+                text-[11px] font-semibold text-danger
+              "
             >
+              <BrandIcon name="lock" size={12} />
               Salon closed
             </span>
 
             <span
               className={`
                 rounded-full px-2.5 py-1
-                text-xs font-semibold
+                text-[11px] font-semibold
                 ${
-                  upcoming ? "bg-brand-soft text-brand" : "bg-canvas text-muted"
+                  upcoming
+                    ? "bg-brand-soft text-brand-text"
+                    : "bg-secondary text-muted"
                 }
               `}
             >
-              {holiday.date === today
-                ? "Today"
-                : upcoming
-                  ? "Upcoming"
-                  : "Past"}
+              {status}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-        <button
-          type="button"
+      {/* Management actions */}
+
+      <div
+        className="
+          mt-auto flex flex-wrap gap-2
+          border-t border-line pt-4
+        "
+      >
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={disabled}
           onClick={() => onEdit(holiday)}
-          className={SECONDARY}
         >
           Edit holiday
-        </button>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="danger"
+          size="sm"
           disabled={disabled}
           onClick={() => onDelete(holiday)}
-          className={`${SECONDARY} !text-danger`}
         >
           Remove
-        </button>
+        </Button>
       </div>
     </article>
+  );
+}
+
+// ============================================================
+// LOADING STATE
+// ============================================================
+
+function HolidaySkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading salon holidays"
+      className="
+        grid animate-pulse gap-4
+        motion-reduce:animate-none
+        sm:grid-cols-2
+      "
+    >
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="
+            flex flex-col gap-5 rounded-card
+            border border-line bg-canvas p-4
+          "
+        >
+          <div className="flex items-start gap-4">
+            <div className="h-[68px] w-[58px] shrink-0 rounded-xl bg-secondary" />
+
+            <div className="flex flex-1 flex-col gap-3">
+              <div className="h-5 w-3/4 rounded-lg bg-line" />
+
+              <div className="h-4 w-full rounded-lg bg-secondary" />
+
+              <div className="h-5 w-24 rounded-full bg-brand-soft" />
+            </div>
+          </div>
+
+          <div className="flex gap-2 border-t border-line pt-4">
+            <div className="h-9 w-24 rounded-xl bg-secondary" />
+
+            <div className="h-9 w-20 rounded-xl bg-secondary" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
+
+function HolidayEmptyState({ page, disabled, onAction }) {
+  return (
+    <div
+      className="
+        flex flex-col items-center gap-4
+        rounded-card border border-dashed
+        border-line-strong bg-canvas
+        px-5 py-12 text-center
+      "
+    >
+      <div
+        className="
+          flex h-16 w-16 items-center
+          justify-center rounded-2xl
+          bg-brand-soft text-brand-text
+        "
+      >
+        <BrandIcon name="calendar" size={28} />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h3
+          className="
+            font-display !text-xl
+            !font-extrabold !text-ink
+          "
+        >
+          No holidays found
+        </h3>
+
+        <p className="max-w-sm text-sm leading-6 text-muted">
+          {page > 1
+            ? "No holiday records were returned for this page."
+            : "Add closure dates to manage special salon holidays and temporary closures."}
+        </p>
+      </div>
+
+      <Button disabled={disabled} onClick={onAction}>
+        {page === 1 && <BrandIcon name="plus" size={17} />}
+
+        {page > 1 ? "View first page" : "Add holiday"}
+      </Button>
+    </div>
   );
 }
 
@@ -378,7 +590,12 @@ export default function HolidaysPanel() {
   const holidays = current?.holidays || [];
   const pagination = current?.pagination;
 
-  // Load holiday records with server-side pagination.
+  const controlsDisabled = busy || Boolean(panel);
+
+  // ==========================================================
+  // LOAD HOLIDAYS
+  // ==========================================================
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -432,6 +649,10 @@ export default function HolidaysPanel() {
     }
   }, [panel]);
 
+  // ==========================================================
+  // PANEL CONTROLS
+  // ==========================================================
+
   function openPanel(type, holiday = null) {
     if (actionLock.current) return;
 
@@ -459,6 +680,10 @@ export default function HolidaysPanel() {
     closePanel();
     setPage(nextPage);
   }
+
+  // ==========================================================
+  // HOLIDAY MUTATIONS
+  // ==========================================================
 
   async function performAction(action, message, deleting = false) {
     if (actionLock.current) return;
@@ -504,7 +729,9 @@ export default function HolidaysPanel() {
   }
 
   function handleDelete() {
-    if (panel?.type !== "delete" || !panel.holiday) return;
+    if (panel?.type !== "delete" || !panel.holiday) {
+      return;
+    }
 
     return performAction(
       () => deleteAdminHoliday(panel.holiday.id),
@@ -513,16 +740,34 @@ export default function HolidaysPanel() {
     );
   }
 
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
     <section aria-labelledby="holidays-title" className={CARD}>
       {/* Panel heading */}
+
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span
+            className="
+              text-[10px] font-bold uppercase
+              tracking-[0.14em] text-brand-text
+            "
+          >
+            SALON SCHEDULING
+          </span>
+
           <h2
             id="holidays-title"
-            className="font-display !text-xl !font-extrabold text-ink"
+            className="
+              font-display !text-2xl
+              !font-extrabold !tracking-tight !text-ink
+            "
           >
             Salon holidays
+            <span className="text-brand">.</span>
           </h2>
 
           <p className="max-w-lg text-sm leading-6 text-muted">
@@ -531,20 +776,14 @@ export default function HolidaysPanel() {
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={busy || Boolean(panel)}
-          onClick={() => openPanel("create")}
-          className={PRIMARY}
-        >
-          <span aria-hidden="true" className="text-lg">
-            +
-          </span>
+        <Button disabled={controlsDisabled} onClick={() => openPanel("create")}>
+          <BrandIcon name="plus" size={18} />
           Add holiday
-        </button>
+        </Button>
       </header>
 
-      {/* Create, edit and removal panels */}
+      {/* Create, edit and delete panels */}
+
       {panel && (
         <div ref={panelRef} className="scroll-mt-28">
           {panel.type === "delete" ? (
@@ -568,161 +807,147 @@ export default function HolidaysPanel() {
         </div>
       )}
 
-      {/* Listing summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm text-muted">
-          {loading
-            ? "Loading holidays..."
-            : current.error
-              ? "Holidays unavailable"
-              : `${pagination.total} configured holidays`}
-        </p>
+      {/* Listing toolbar */}
 
-        <button
-          type="button"
-          disabled={loading || busy || Boolean(panel)}
+      <div
+        className="
+          flex flex-wrap items-center justify-between gap-3
+          rounded-xl border border-line
+          bg-secondary px-4 py-3
+        "
+      >
+        <div className="flex items-center gap-3">
+          <BrandIcon name="calendar" size={19} className="text-muted" />
+
+          <p role="status" className="text-sm text-muted">
+            {loading ? (
+              "Loading holidays..."
+            ) : current.error ? (
+              "Holidays unavailable"
+            ) : (
+              <>
+                <strong className="font-semibold text-ink">
+                  {pagination.total}
+                </strong>{" "}
+                configured holidays
+              </>
+            )}
+          </p>
+        </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={loading || controlsDisabled}
           onClick={refresh}
-          className={SECONDARY}
         >
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 11a8 8 0 1 0-2 6" />
+
+            <path d="M20 4v7h-7" />
+          </svg>
           Refresh
-        </button>
+        </Button>
       </div>
 
-      {/* Holiday listing */}
+      {/* Holiday records */}
+
       {loading ? (
-        <div
-          role="status"
-          aria-label="Loading salon holidays"
-          className="
-            grid animate-pulse gap-3
-            motion-reduce:animate-none sm:grid-cols-2
-          "
-        >
-          {[0, 1, 2, 3].map((index) => (
-            <div key={index} className="h-32 rounded-xl bg-brand-soft" />
-          ))}
-        </div>
+        <HolidaySkeleton />
       ) : current.error ? (
         <>
-          <ErrorNotice message={current.error} />
+          <FormError message={current.error} />
 
-          <button
-            type="button"
-            disabled={busy || Boolean(panel)}
+          <Button
+            variant="secondary"
+            disabled={controlsDisabled}
             onClick={refresh}
-            className={`${SECONDARY} self-start`}
+            className="self-start"
           >
             Try again
-          </button>
+          </Button>
         </>
       ) : holidays.length ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           {holidays.map((holiday) => (
             <HolidayCard
               key={holiday.id}
               holiday={holiday}
-              disabled={busy || Boolean(panel)}
+              disabled={controlsDisabled}
               onEdit={(record) => openPanel("edit", record)}
               onDelete={(record) => openPanel("delete", record)}
             />
           ))}
         </div>
       ) : (
-        <div
-          className="
-          flex flex-col items-center gap-4
-          rounded-xl border border-dashed
-          border-line bg-canvas p-8 text-center
-        "
-        >
-          <span
-            className="
-            flex h-14 w-14 items-center justify-center
-            rounded-2xl bg-brand-soft text-brand
-          "
-          >
-            <BrandIcon name="grid" size={25} />
-          </span>
-
-          <h3 className="font-display !text-lg !font-extrabold text-ink">
-            No holidays found
-          </h3>
-
-          <p className="text-sm leading-6 text-muted">
-            {page > 1
-              ? "No holiday records were returned for this page."
-              : "Add closure dates to manage special salon holidays."}
-          </p>
-
-          <button
-            type="button"
-            disabled={busy || Boolean(panel)}
-            onClick={() => (page > 1 ? changePage(1) : openPanel("create"))}
-            className={PRIMARY}
-          >
-            {page > 1 ? "View first page" : "Add holiday"}
-          </button>
-        </div>
+        <HolidayEmptyState
+          page={page}
+          disabled={controlsDisabled}
+          onAction={() => (page > 1 ? changePage(1) : openPanel("create"))}
+        />
       )}
 
       {/* Pagination */}
+
       {!loading &&
         !current.error &&
         (page > 1 || Number(pagination.totalPages) > 1) && (
           <nav
             aria-label="Holiday pagination"
             className="
-              flex flex-wrap items-center justify-between
-              gap-3 border-t border-line pt-4
+              flex flex-wrap items-center
+              justify-between gap-3
+              border-t border-line pt-5
             "
           >
-            <button
-              type="button"
-              disabled={busy || Boolean(panel) || page <= 1}
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={controlsDisabled || page <= 1}
               onClick={() => changePage(page - 1)}
-              className={SECONDARY}
             >
+              <span className="rotate-180">
+                <BrandIcon name="arrow" size={16} />
+              </span>
               Previous
-            </button>
+            </Button>
 
-            <span className="text-sm text-muted">
-              Page {page} of {Math.max(1, Number(pagination.totalPages) || 1)}
+            <span className="text-xs font-medium tabular-nums text-muted">
+              Page <strong className="text-ink">{page}</strong> of{" "}
+              {Math.max(1, Number(pagination.totalPages) || 1)}
             </span>
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={
-                busy ||
-                Boolean(panel) ||
-                !(page < Number(pagination.totalPages))
+                controlsDisabled || !(page < Number(pagination.totalPages))
               }
               onClick={() => changePage(page + 1)}
-              className={SECONDARY}
             >
               Next
               <BrandIcon name="arrow" size={16} />
-            </button>
+            </Button>
           </nav>
         )}
 
       {/* Scheduling information */}
-      <div className="flex items-start gap-3 rounded-xl bg-brand-soft p-4">
-        <span className="shrink-0 text-brand">
-          <BrandIcon name="info" size={18} />
-        </span>
 
-        <div className="flex flex-col gap-1">
-          <p className="text-xs font-semibold text-brand">
-            Holiday availability
-          </p>
-
-          <p className="text-xs leading-5 text-muted">
-            Salon holidays override regular weekly operating hours. Individual
-            professional absences should be configured through staff leave
-            management. All holiday dates follow the salon's IST timezone.
-          </p>
-        </div>
-      </div>
+      <InformationNotice title="Holiday availability">
+        Salon holidays override regular weekly operating hours. Individual
+        professional absences should be configured through staff leave
+        management. All holiday dates follow the salon's IST timezone.
+      </InformationNotice>
     </section>
   );
 }

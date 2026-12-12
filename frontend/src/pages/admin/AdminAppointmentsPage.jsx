@@ -5,6 +5,9 @@ import { getAdminAppointments } from "../../api/admin.api";
 import { getErrorInfo } from "../../api/client.api";
 
 import BrandIcon from "../../components/brand/BrandIcon";
+import Button from "../../components/shared/Button";
+import FormError from "../../components/auth/FormError";
+
 import { AppointmentStatus } from "../account/AppointmentsPage";
 
 import {
@@ -16,40 +19,52 @@ import {
 
 const PAGE_SIZE = 10;
 
+// ============================================================
+// STYLES
+// ============================================================
+
 const CARD = `
-  min-w-0 rounded-card border border-line
-  bg-surface p-5 shadow-soft
+  min-w-0 rounded-panel border border-line
+  bg-surface p-5 text-ink
+  shadow-card sm:p-6
 `;
 
 const FIELD = `
-  min-h-[44px] w-full rounded-xl border border-line
-  bg-surface px-3 py-2.5 text-sm text-ink
-  outline-none transition-colors
-  focus:border-brand focus:ring-2 focus:ring-brand-accent/30
+  block min-h-[46px] w-full min-w-0
+  rounded-xl border border-line
+  bg-canvas px-4 py-3
+  font-sans text-sm text-ink
+  caret-brand placeholder:text-placeholder
+  transition-colors duration-200
+  hover:border-line-strong
+  focus:border-brand
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
+  motion-reduce:transition-none
 `;
 
 const FOCUS = `
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-brand
+  focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
 `;
 
-const PRIMARY = `
+const MANAGE_LINK = `
   ${FOCUS}
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl bg-brand px-4 py-2.5
-  text-sm font-semibold !text-white
-  transition-colors hover:bg-brand-hover
-  disabled:opacity-50
-`;
-
-const SECONDARY = `
-  ${FOCUS}
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl border border-line bg-surface
-  px-4 py-2.5 text-sm font-semibold !text-ink
-  transition-colors hover:border-brand-accent
-  hover:bg-brand-soft disabled:cursor-not-allowed
-  disabled:opacity-50
+  inline-flex min-h-[36px] items-center
+  justify-center gap-2 whitespace-nowrap
+  rounded-xl border border-line
+  bg-surface px-3.5 py-2
+  text-xs font-semibold !text-ink
+  transition-colors duration-200
+  hover:border-brand hover:bg-brand-soft
+  hover:!text-brand-text
+  motion-reduce:transition-none
 `;
 
 const STATUS_OPTIONS = [
@@ -70,6 +85,10 @@ const EMPTY_FILTERS = {
   staffId: "",
   serviceId: "",
 };
+
+// ============================================================
+// HELPERS
+// ============================================================
 
 function parseInteger(value) {
   if (value == null || String(value).trim() === "") {
@@ -114,6 +133,20 @@ function getStaffName(appointment) {
   );
 }
 
+function getServiceName(appointment) {
+  return (
+    appointment.serviceName || appointment.service?.name || "Salon appointment"
+  );
+}
+
+function getCustomerEmail(appointment) {
+  return appointment.customer?.email || appointment.customer?.user?.email;
+}
+
+function getDetailsPath(appointment) {
+  return `/admin/appointments/${encodeURIComponent(appointment.id)}`;
+}
+
 function formatAmount(value) {
   if (value == null || String(value).trim() === "") {
     return "—";
@@ -124,6 +157,84 @@ function formatAmount(value) {
   return Number.isFinite(amount) && amount >= 0 ? formatPrice(amount) : "—";
 }
 
+function isReadyToUpdate(appointment, now) {
+  const endTime = Date.parse(appointment.endDateTime);
+
+  return (
+    appointment.status === "CONFIRMED" &&
+    Number.isFinite(endTime) &&
+    endTime <= now
+  );
+}
+
+// ============================================================
+// REFRESH ICON
+// ============================================================
+
+function RefreshIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0"
+    >
+      <path d="M20 11a8 8 0 1 0-2 6" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  );
+}
+
+// ============================================================
+// PAGE HEADER
+// ============================================================
+
+function PageHeader({ loading, onRefresh }) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-5">
+      <div className="flex min-w-0 flex-col gap-3">
+        <span
+          className="
+            text-[11px] font-bold uppercase
+            tracking-eyebrow text-brand-text
+          "
+        >
+          APPOINTMENT MANAGEMENT
+        </span>
+
+        <h1
+          id="admin-appointments-title"
+          className="
+            font-display !text-3xl
+            !font-extrabold !tracking-headline
+            !text-ink sm:!text-4xl
+          "
+        >
+          Appointment management
+          <span className="text-brand">.</span>
+        </h1>
+
+        <p className="max-w-xl text-sm leading-7 text-muted">
+          Monitor salon bookings, customer visits, appointment schedules and
+          service outcomes.
+        </p>
+      </div>
+
+      <Button variant="secondary" disabled={loading} onClick={onRefresh}>
+        <RefreshIcon />
+        Refresh appointments
+      </Button>
+    </header>
+  );
+}
+
 // ============================================================
 // APPOINTMENT FILTERS
 // ============================================================
@@ -131,6 +242,12 @@ function formatAmount(value) {
 function AppointmentFilters({ filters, onApply }) {
   const [values, setValues] = useState(filters);
   const [error, setError] = useState("");
+
+  const activeCount = Object.values(filters).filter(Boolean).length;
+
+  const advancedActive = Boolean(
+    filters.customerId || filters.staffId || filters.serviceId,
+  );
 
   function updateField(field, value) {
     setValues((previous) => ({
@@ -154,6 +271,7 @@ function AppointmentFilters({ filters, onApply }) {
 
     if (values.from && values.to && values.from > values.to) {
       setError("The end date must be on or after the start date.");
+
       return;
     }
 
@@ -175,36 +293,86 @@ function AppointmentFilters({ filters, onApply }) {
 
   return (
     <form onSubmit={handleSubmit} className={`${CARD} flex flex-col gap-5`}>
-      <header className="flex flex-col gap-1">
-        <h2 className="!text-sm !font-bold text-ink">Filter appointments</h2>
+      {/* Filter heading */}
 
-        <p className="text-xs leading-5 text-muted">
-          Find appointments by status, schedule, customer, professional or
-          treatment.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className="
+              flex h-11 w-11 shrink-0
+              items-center justify-center
+              rounded-xl bg-brand-soft text-brand-text
+            "
+          >
+            <BrandIcon name="search" size={22} />
+          </span>
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="font-display !text-lg !font-extrabold !text-ink">
+              Filter appointments
+            </h2>
+
+            <p className="text-xs leading-5 text-muted">
+              Find appointments by status, schedule, customer, professional or
+              treatment.
+            </p>
+          </div>
+        </div>
+
+        {activeCount > 0 && (
+          <span
+            className="
+              rounded-full bg-brand-soft
+              px-3 py-1.5 text-xs
+              font-semibold text-brand-text
+            "
+          >
+            {activeCount} active {activeCount === 1 ? "filter" : "filters"}
+          </span>
+        )}
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <label className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">
+      {/* Primary filters */}
+
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className="text-sm font-semibold text-ink">
             Appointment status
           </span>
 
-          <select
-            value={values.status}
-            onChange={(event) => updateField("status", event.target.value)}
-            className={FIELD}
-          >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <span className="relative min-w-0">
+            <select
+              value={values.status}
+              onChange={(event) => updateField("status", event.target.value)}
+              className={`
+                ${FIELD}
+                appearance-none pr-10
+                [&>option]:bg-surface
+                [&>option]:text-ink
+              `}
+            >
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+
+            <span
+              aria-hidden="true"
+              className="
+                pointer-events-none absolute
+                inset-y-0 right-4
+                flex items-center text-muted
+              "
+            >
+              <BrandIcon name="down" size={17} />
+            </span>
+          </span>
         </label>
 
         <label className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">From date</span>
+          <span className="text-sm font-semibold text-ink">From date</span>
 
           <input
             type="date"
@@ -216,7 +384,7 @@ function AppointmentFilters({ filters, onApply }) {
         </label>
 
         <label className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-semibold text-ink">To date</span>
+          <span className="text-sm font-semibold text-ink">To date</span>
 
           <input
             type="date"
@@ -228,57 +396,99 @@ function AppointmentFilters({ filters, onApply }) {
         </label>
       </div>
 
-      {/* Optional identifier filters */}
-      <details className="rounded-xl border border-line bg-canvas p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-ink">
-          Advanced filters
+      {/* Advanced filters */}
+
+      <details
+        open={advancedActive || undefined}
+        className="
+          group min-w-0 rounded-card
+          border border-line bg-canvas p-4
+        "
+      >
+        <summary
+          className={`
+            ${FOCUS}
+            flex cursor-pointer list-none
+            items-center justify-between gap-3
+            rounded-lg
+            [&::-webkit-details-marker]:hidden
+          `}
+        >
+          <span className="flex items-center gap-3">
+            <BrandIcon name="grid" size={18} className="text-brand-text" />
+
+            <span className="text-sm font-semibold text-ink">
+              Advanced filters
+            </span>
+          </span>
+
+          <span
+            className="
+              flex h-7 w-7 shrink-0 items-center
+              justify-center rounded-full
+              bg-secondary text-muted
+              transition-transform duration-200
+              group-open:rotate-180
+              motion-reduce:transition-none
+            "
+          >
+            <BrandIcon name="down" size={16} />
+          </span>
         </summary>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          {[
-            ["customerId", "Customer ID"],
-            ["staffId", "Staff profile ID"],
-            ["serviceId", "Service ID"],
-          ].map(([field, label]) => (
-            <label key={field} className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-ink">{label}</span>
+        <div className="mt-4 flex min-w-0 flex-col gap-4 border-t border-line pt-4">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-3">
+            {[
+              ["customerId", "Customer ID"],
+              ["staffId", "Staff profile ID"],
+              ["serviceId", "Service ID"],
+            ].map(([field, label]) => (
+              <label key={field} className="flex min-w-0 flex-col gap-2">
+                <span className="text-xs font-semibold text-ink">{label}</span>
 
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={values[field]}
-                onChange={(event) => updateField(field, event.target.value)}
-                placeholder="Optional"
-                className={FIELD}
-              />
-            </label>
-          ))}
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={values[field]}
+                  onChange={(event) => updateField(field, event.target.value)}
+                  placeholder="Optional"
+                  className={FIELD}
+                />
+              </label>
+            ))}
+          </div>
+
+          <p className="flex items-start gap-2 text-xs leading-5 text-muted">
+            <BrandIcon
+              name="info"
+              size={15}
+              className="mt-0.5 shrink-0 text-brand-text"
+            />
+            Use the staff profile ID rather than the linked user ID.
+          </p>
         </div>
-
-        <p className="mt-3 text-xs leading-5 text-muted">
-          Use the staff profile ID rather than the linked user ID.
-        </p>
       </details>
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-xl bg-danger-soft p-3 text-sm text-danger"
-        >
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
 
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" className={PRIMARY}>
+      {/* Filter actions */}
+
+      <div
+        className="
+          flex flex-col gap-3
+          border-t border-line pt-5
+          sm:flex-row sm:items-center
+        "
+      >
+        <Button type="submit">
           <BrandIcon name="search" size={17} />
           Apply filters
-        </button>
+        </Button>
 
-        <button type="button" onClick={resetFilters} className={SECONDARY}>
+        <Button variant="secondary" onClick={resetFilters}>
           Reset filters
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -292,7 +502,7 @@ function PaymentStatus({ status }) {
   const styles = {
     PAID: "bg-success-soft text-success",
     PENDING: "bg-warning-soft text-warning",
-    EXPIRED: "bg-canvas text-muted",
+    EXPIRED: "bg-danger-soft text-danger",
     FAILED: "bg-danger-soft text-danger",
   };
 
@@ -306,31 +516,98 @@ function PaymentStatus({ status }) {
   return (
     <span
       className={`
-        inline-flex whitespace-nowrap rounded-full
+        inline-flex items-center gap-1.5
+        whitespace-nowrap rounded-full
         px-2.5 py-1 text-xs font-semibold
-        ${styles[status] || "bg-canvas text-muted"}
+        ${styles[status] || "bg-secondary text-muted"}
       `}
     >
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 rounded-full bg-current"
+      />
+
       {labels[status] || "Unavailable"}
     </span>
   );
 }
 
 // ============================================================
-// APPOINTMENT TABLE
+// APPOINTMENT STATUS GROUP
+// ============================================================
+
+function StatusGroup({ appointment, now }) {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <AppointmentStatus status={appointment.status} />
+
+      {isReadyToUpdate(appointment, now) && (
+        <span
+          className="
+            inline-flex items-center gap-1.5
+            whitespace-nowrap rounded-lg
+            bg-warning-soft px-2.5 py-1.5
+            text-[11px] font-semibold text-warning
+          "
+        >
+          <BrandIcon name="clock" size={12} />
+          Awaiting update
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// CUSTOMER AVATAR
+// ============================================================
+
+function CustomerAvatar({ name }) {
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "C";
+
+  return (
+    <span
+      aria-hidden="true"
+      className="
+        flex h-9 w-9 shrink-0
+        items-center justify-center
+        rounded-xl bg-brand-soft
+        text-xs font-bold text-brand-text
+      "
+    >
+      {initials}
+    </span>
+  );
+}
+
+// ============================================================
+// DESKTOP APPOINTMENTS TABLE
 // ============================================================
 
 function AppointmentsTable({ appointments, now }) {
   return (
     <div
       className="
-        overflow-hidden rounded-card border border-line
-        bg-surface shadow-soft
+        hidden min-w-0 overflow-hidden
+        rounded-panel border border-line
+        bg-surface shadow-card lg:block
       "
     >
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[1000px] text-left text-sm">
-          <thead className="border-b border-line bg-canvas">
+      <div
+        role="region"
+        aria-label="Appointments table"
+        tabIndex={0}
+        className={`${FOCUS} overflow-x-auto`}
+      >
+        <table className="w-full min-w-[1080px] text-left text-sm">
+          <thead className="border-b border-line bg-secondary">
             <tr>
               {[
                 "Appointment",
@@ -344,7 +621,11 @@ function AppointmentsTable({ appointments, now }) {
                 <th
                   key={heading}
                   scope="col"
-                  className="px-4 py-4 text-xs font-semibold text-muted"
+                  className="
+                    whitespace-nowrap px-4 py-4
+                    text-[11px] font-bold uppercase
+                    tracking-wider text-muted
+                  "
                 >
                   {heading}
                 </th>
@@ -354,34 +635,39 @@ function AppointmentsTable({ appointments, now }) {
 
           <tbody className="divide-y divide-line">
             {appointments.map((appointment) => {
-              const endTime = Date.parse(appointment.endDateTime);
+              const detailsPath = getDetailsPath(appointment);
 
-              const readyToUpdate =
-                appointment.status === "CONFIRMED" &&
-                Number.isFinite(endTime) &&
-                endTime <= now;
+              const customerName = getCustomerName(appointment);
 
-              const detailsPath = `/admin/appointments/${encodeURIComponent(
-                appointment.id,
-              )}`;
+              const email = getCustomerEmail(appointment);
 
               return (
                 <tr
                   key={appointment.id}
-                  className="transition-colors hover:bg-brand-soft/30"
+                  className="
+                    transition-colors duration-150
+                    hover:bg-secondary/60
+                    motion-reduce:transition-none
+                  "
                 >
-                  {/* Appointment reference and treatment */}
-                  <td className="px-4 py-4">
-                    <div className="flex min-w-[130px] flex-col gap-1.5">
+                  {/* Appointment */}
+
+                  <td className="px-4 py-5 align-middle">
+                    <div className="flex min-w-[135px] flex-col gap-1.5">
                       <Link
                         to={detailsPath}
-                        className="font-semibold !text-brand hover:underline"
+                        className={`
+                          ${FOCUS}
+                          self-start rounded
+                          text-xs font-bold
+                          !text-brand-text hover:underline
+                        `}
                       >
                         #{appointment.id}
                       </Link>
 
-                      <span className="font-medium text-ink">
-                        {appointment.serviceName || "Salon appointment"}
+                      <span className="font-semibold leading-5 text-ink">
+                        {getServiceName(appointment)}
                       </span>
 
                       <span className="text-xs text-muted">
@@ -393,30 +679,36 @@ function AppointmentsTable({ appointments, now }) {
                   </td>
 
                   {/* Customer */}
-                  <td className="px-4 py-4">
-                    <div className="flex flex-col gap-1">
-                      <span className="font-medium text-ink">
-                        {getCustomerName(appointment)}
-                      </span>
 
-                      {appointment.customer?.email && (
-                        <span className="break-all text-xs text-muted">
-                          {appointment.customer.email}
-                        </span>
-                      )}
+                  <td className="px-4 py-5 align-middle">
+                    <div className="flex min-w-[165px] items-start gap-3">
+                      <CustomerAvatar name={customerName} />
 
-                      {appointment.customerId != null && (
-                        <span className="text-[11px] text-muted">
-                          User #{appointment.customerId}
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <span className="font-semibold text-ink">
+                          {customerName}
                         </span>
-                      )}
+
+                        {email && (
+                          <span className="max-w-[180px] break-all text-xs text-muted">
+                            {email}
+                          </span>
+                        )}
+
+                        {appointment.customerId != null && (
+                          <span className="text-[11px] text-muted">
+                            User #{appointment.customerId}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </td>
 
                   {/* Assigned professional */}
-                  <td className="px-4 py-4">
-                    <div className="flex flex-col gap-1">
-                      <span className="font-medium text-ink">
+
+                  <td className="px-4 py-5 align-middle">
+                    <div className="flex min-w-[110px] flex-col gap-1.5">
+                      <span className="font-semibold text-ink">
                         {getStaffName(appointment)}
                       </span>
 
@@ -428,26 +720,44 @@ function AppointmentsTable({ appointments, now }) {
                     </div>
                   </td>
 
-                  {/* Appointment date and time */}
-                  <td className="px-4 py-4">
-                    <div className="flex min-w-[135px] flex-col gap-1">
-                      <span className="text-xs font-semibold text-ink">
-                        {formatBookingDate(appointment.startDateTime)}
-                      </span>
+                  {/* Schedule */}
 
-                      <span className="text-xs leading-5 text-muted">
-                        {formatSlotRange(
-                          appointment.startDateTime,
-                          appointment.endDateTime,
-                        )}
-                      </span>
+                  <td className="px-4 py-5 align-middle">
+                    <div className="flex min-w-[140px] flex-col gap-2">
+                      <div className="flex items-start gap-2">
+                        <BrandIcon
+                          name="calendar"
+                          size={15}
+                          className="mt-0.5 text-brand-text"
+                        />
+
+                        <span className="text-xs font-semibold leading-5 text-ink">
+                          {formatBookingDate(appointment.startDateTime)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <BrandIcon
+                          name="clock"
+                          size={15}
+                          className="mt-0.5 text-muted"
+                        />
+
+                        <span className="text-xs leading-5 text-muted">
+                          {formatSlotRange(
+                            appointment.startDateTime,
+                            appointment.endDateTime,
+                          )}
+                        </span>
+                      </div>
                     </div>
                   </td>
 
-                  {/* Stored appointment price and payment */}
-                  <td className="px-4 py-4">
+                  {/* Amount and payment status */}
+
+                  <td className="px-4 py-5 align-middle">
                     <div className="flex flex-col items-start gap-2">
-                      <span className="whitespace-nowrap font-bold text-ink">
+                      <span className="whitespace-nowrap font-bold tabular-nums text-ink">
                         {formatAmount(appointment.price)}
                       </span>
 
@@ -461,36 +771,18 @@ function AppointmentsTable({ appointments, now }) {
                   </td>
 
                   {/* Appointment status */}
-                  <td className="px-4 py-4">
-                    <div className="flex flex-col items-start gap-2">
-                      <AppointmentStatus status={appointment.status} />
 
-                      {readyToUpdate && (
-                        <span
-                          className="
-                          rounded-lg bg-warning-soft
-                          px-2 py-1 text-[11px]
-                          font-medium text-warning
-                        "
-                        >
-                          Awaiting update
-                        </span>
-                      )}
-                    </div>
+                  <td className="px-4 py-5 align-middle">
+                    <StatusGroup appointment={appointment} now={now} />
                   </td>
 
-                  {/* Management actions */}
-                  <td className="px-4 py-4">
+                  {/* Management link */}
+
+                  <td className="px-4 py-5 align-middle">
                     <Link
                       to={detailsPath}
-                      className={`
-                        ${FOCUS}
-                        inline-flex items-center gap-2
-                        whitespace-nowrap rounded-lg border
-                        border-line px-3 py-2.5 text-xs
-                        font-semibold !text-brand
-                        hover:bg-brand-soft
-                      `}
+                      className={MANAGE_LINK}
+                      aria-label={`Manage appointment ${appointment.id}`}
                     >
                       Manage
                       <BrandIcon name="arrow" size={15} />
@@ -507,7 +799,223 @@ function AppointmentsTable({ appointments, now }) {
 }
 
 // ============================================================
-// LOADING AND EMPTY STATES
+// MOBILE APPOINTMENT CARD
+// ============================================================
+
+function AppointmentCard({ appointment, now }) {
+  const customerName = getCustomerName(appointment);
+  const email = getCustomerEmail(appointment);
+
+  return (
+    <article className={`${CARD} flex flex-col gap-5`}>
+      {/* Appointment heading */}
+
+      <div className="flex min-w-0 items-start gap-3">
+        <div
+          className="
+            flex h-11 w-11 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="scissors" size={22} />
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Link
+            to={getDetailsPath(appointment)}
+            className={`
+              ${FOCUS}
+              self-start rounded
+              text-xs font-bold !text-brand-text
+              hover:underline
+            `}
+          >
+            Appointment #{appointment.id}
+          </Link>
+
+          <h3
+            className="
+              break-words font-display
+              !text-lg !font-extrabold !text-ink
+            "
+          >
+            {getServiceName(appointment)}
+          </h3>
+
+          <p className="text-xs text-muted">
+            {formatDuration(parseInteger(appointment.durationMinutes))}
+          </p>
+        </div>
+      </div>
+
+      <StatusGroup appointment={appointment} now={now} />
+
+      {/* Schedule information */}
+
+      <div
+        className="
+          flex min-w-0 flex-col gap-3
+          rounded-card border border-line
+          bg-canvas p-4
+        "
+      >
+        <div className="flex items-start gap-3">
+          <BrandIcon
+            name="calendar"
+            size={18}
+            className="mt-0.5 text-brand-text"
+          />
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-muted">Appointment date</span>
+
+            <span className="text-sm font-semibold text-ink">
+              {formatBookingDate(appointment.startDateTime)}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-3 border-t border-line pt-3">
+          <BrandIcon
+            name="clock"
+            size={18}
+            className="mt-0.5 text-brand-text"
+          />
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-muted">Scheduled time (IST)</span>
+
+            <span className="text-sm font-semibold text-ink">
+              {formatSlotRange(
+                appointment.startDateTime,
+                appointment.endDateTime,
+              )}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Customer and professional */}
+
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <CustomerAvatar name={customerName} />
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-muted">Customer</span>
+
+            <span className="break-words text-sm font-semibold text-ink">
+              {customerName}
+            </span>
+
+            {email && (
+              <span className="break-all text-xs text-muted">{email}</span>
+            )}
+
+            {appointment.customerId != null && (
+              <span className="text-[11px] text-muted">
+                User #{appointment.customerId}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className="
+              flex h-9 w-9 shrink-0 items-center
+              justify-center rounded-xl
+              bg-secondary text-muted
+            "
+          >
+            <BrandIcon name="user" size={19} />
+          </span>
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-muted">Assigned professional</span>
+
+            <span className="break-words text-sm font-semibold text-ink">
+              {getStaffName(appointment)}
+            </span>
+
+            {appointment.staffId != null && (
+              <span className="text-[11px] text-muted">
+                Staff #{appointment.staffId}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Payment information */}
+
+      <div
+        className="
+          flex flex-wrap items-center
+          justify-between gap-3
+          border-t border-line pt-4
+        "
+      >
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted">Appointment amount</span>
+
+          <span className="text-xl font-extrabold tabular-nums text-ink">
+            {formatAmount(appointment.price)}
+          </span>
+        </div>
+
+        <PaymentStatus
+          status={appointment.payment?.status || appointment.paymentStatus}
+        />
+      </div>
+
+      {/* Management action */}
+
+      <Link
+        to={getDetailsPath(appointment)}
+        className={`
+          ${FOCUS}
+          inline-flex min-h-[44px] w-full
+          items-center justify-center gap-2
+          rounded-xl bg-brand px-4 py-3
+          text-sm font-semibold !text-brand-on
+          transition-colors duration-200
+          hover:bg-brand-hover
+          motion-reduce:transition-none
+        `}
+      >
+        Manage appointment
+        <BrandIcon name="arrow" size={17} />
+      </Link>
+    </article>
+  );
+}
+
+// ============================================================
+// RESPONSIVE APPOINTMENT LIST
+// ============================================================
+
+function AppointmentResults({ appointments, now }) {
+  return (
+    <>
+      <AppointmentsTable appointments={appointments} now={now} />
+
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:hidden">
+        {appointments.map((appointment) => (
+          <AppointmentCard
+            key={appointment.id}
+            appointment={appointment}
+            now={now}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ============================================================
+// LOADING STATE
 // ============================================================
 
 function AppointmentsSkeleton() {
@@ -515,49 +1023,103 @@ function AppointmentsSkeleton() {
     <div
       role="status"
       aria-label="Loading administrator appointments"
-      className={`${CARD} animate-pulse motion-reduce:animate-none`}
+      className="
+        min-w-0 animate-pulse
+        motion-reduce:animate-none
+      "
     >
-      {Array.from({ length: 5 }, (_, index) => (
-        <div
-          key={index}
-          className="
-            flex items-center gap-4 border-b
-            border-line py-5 last:border-b-0
-          "
-        >
-          <div className="h-11 w-11 shrink-0 rounded-xl bg-brand-soft" />
+      {/* Desktop skeleton */}
 
-          <div className="flex flex-1 flex-col gap-2">
-            <div className="h-4 w-1/3 rounded bg-line" />
-            <div className="h-3 w-1/2 rounded bg-brand-soft" />
-          </div>
-
-          <div className="h-7 w-24 rounded-full bg-brand-soft" />
+      <div
+        className="
+          hidden overflow-hidden rounded-panel
+          border border-line bg-surface
+          shadow-card lg:block
+        "
+      >
+        <div className="grid grid-cols-7 gap-4 border-b border-line bg-secondary p-5">
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="h-3 w-3/4 rounded bg-line-strong" />
+          ))}
         </div>
-      ))}
+
+        {Array.from({ length: 5 }, (_, index) => (
+          <div
+            key={index}
+            className="
+              grid grid-cols-7 items-center
+              gap-4 border-b border-line
+              p-5 last:border-b-0
+            "
+          >
+            {Array.from({ length: 7 }, (_, column) => (
+              <div key={column} className="flex min-w-0 flex-col gap-2">
+                <div className="h-4 w-4/5 rounded bg-line" />
+
+                <div className="h-3 w-3/5 rounded bg-secondary" />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      {/* Mobile skeleton */}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:hidden">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className={`${CARD} flex flex-col gap-5`}>
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 shrink-0 rounded-xl bg-secondary" />
+
+              <div className="flex flex-1 flex-col gap-3">
+                <div className="h-4 w-2/3 rounded bg-line" />
+                <div className="h-3 w-1/3 rounded bg-secondary" />
+              </div>
+            </div>
+
+            <div className="h-24 rounded-xl bg-secondary" />
+
+            <div className="h-4 w-3/4 rounded bg-line" />
+
+            <div className="h-4 w-1/2 rounded bg-secondary" />
+
+            <div className="h-11 rounded-xl bg-brand-soft" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
 
 function EmptyState({ filtered, onReset }) {
   return (
     <div
       className={`
         ${CARD}
-        flex flex-col items-center gap-4
-        py-12 text-center
+        flex flex-col items-center
+        gap-4 py-14 text-center
       `}
     >
       <span
         className="
-        flex h-14 w-14 items-center justify-center
-        rounded-2xl bg-brand-soft text-brand
-      "
+          flex h-16 w-16 items-center
+          justify-center rounded-2xl
+          bg-brand-soft text-brand-text
+        "
       >
-        <BrandIcon name="grid" size={26} />
+        <BrandIcon name="calendar" size={30} />
       </span>
 
-      <h2 className="font-display !text-xl !font-extrabold text-ink">
+      <h2
+        className="
+          font-display !text-xl
+          !font-extrabold !text-ink
+        "
+      >
         No appointments found
       </h2>
 
@@ -568,16 +1130,160 @@ function EmptyState({ filtered, onReset }) {
       </p>
 
       {filtered && (
-        <button type="button" onClick={onReset} className={SECONDARY}>
+        <Button variant="secondary" onClick={onReset}>
           View all appointments
-        </button>
+          <BrandIcon name="arrow" size={16} />
+        </Button>
       )}
     </div>
   );
 }
 
 // ============================================================
-// MAIN PAGE
+// RESULTS TOOLBAR
+// ============================================================
+
+function ResultsToolbar({ loading, error, total, count, filtered, onReset }) {
+  return (
+    <div
+      className="
+        flex flex-wrap items-center
+        justify-between gap-3
+        rounded-card border border-line
+        bg-surface px-4 py-3
+      "
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <BrandIcon name="calendar" size={20} className="text-brand-text" />
+
+        <p role="status" className="text-sm text-muted">
+          {loading ? (
+            "Loading appointments..."
+          ) : error ? (
+            "Appointments unavailable"
+          ) : (
+            <>
+              <strong className="font-bold text-ink">{total ?? count}</strong>{" "}
+              appointments {total != null ? "found" : "loaded"}
+            </>
+          )}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {filtered && (
+          <Button variant="ghost" size="sm" onClick={onReset}>
+            <BrandIcon name="close" size={14} />
+            Clear filters
+          </Button>
+        )}
+
+        <span
+          className="
+            inline-flex items-center gap-1.5
+            rounded-full bg-secondary
+            px-3 py-1.5 text-xs
+            font-medium text-muted
+          "
+        >
+          <BrandIcon name="clock" size={14} />
+          All times in IST
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// PAGINATION
+// ============================================================
+
+function Pagination({ page, pagination, onChange }) {
+  return (
+    <nav
+      aria-label="Appointment pagination"
+      className="
+        flex min-w-0 flex-wrap items-center
+        justify-between gap-3
+        rounded-card border border-line
+        bg-surface p-4
+      "
+    >
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={page <= 1}
+        onClick={() => onChange(page - 1)}
+      >
+        <span className="rotate-180">
+          <BrandIcon name="arrow" size={16} />
+        </span>
+        Previous
+      </Button>
+
+      <span className="text-xs font-medium tabular-nums text-muted">
+        Page <strong className="text-ink">{pagination.page}</strong>
+        {pagination.totalPages !== null &&
+          ` of ${Math.max(1, pagination.totalPages)}`}
+      </span>
+
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={
+          pagination.totalPages === null || page >= pagination.totalPages
+        }
+        onClick={() => onChange(page + 1)}
+      >
+        Next
+        <BrandIcon name="arrow" size={16} />
+      </Button>
+    </nav>
+  );
+}
+
+// ============================================================
+// MANAGEMENT INFORMATION
+// ============================================================
+
+function ManagementNotice() {
+  return (
+    <aside
+      className="
+        flex min-w-0 items-start gap-3
+        rounded-card border border-line
+        bg-surface p-4 sm:p-5
+      "
+    >
+      <span
+        className="
+          flex h-9 w-9 shrink-0 items-center
+          justify-center rounded-xl
+          bg-brand-soft text-brand-text
+        "
+      >
+        <BrandIcon name="info" size={19} />
+      </span>
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="text-sm font-bold text-ink">Appointment management</p>
+
+        <p className="text-xs leading-6 text-muted">
+          Open an appointment to manage its schedule or status. Completion and
+          no-show updates are available only after the scheduled service end
+          time.
+        </p>
+
+        <p className="text-xs font-semibold text-warning">
+          Payment amounts represent Razorpay Test Mode transactions.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+// ============================================================
+// MAIN ADMIN APPOINTMENTS PAGE
 // ============================================================
 
 export default function AdminAppointmentsPage() {
@@ -586,6 +1292,10 @@ export default function AdminAppointmentsPage() {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [now, setNow] = useState(Date.now);
+
+  // ==========================================================
+  // READ URL FILTERS
+  // ==========================================================
 
   const requestedStatus = searchParams.get("status") || "";
 
@@ -602,11 +1312,15 @@ export default function AdminAppointmentsPage() {
   const to = validDate(toValue) ? toValue : "";
 
   const customerValue = searchParams.get("customerId") || "";
+
   const staffValue = searchParams.get("staffId") || "";
+
   const serviceValue = searchParams.get("serviceId") || "";
 
   const customerId = validId(customerValue) ? customerValue : "";
+
   const staffId = validId(staffValue) ? staffValue : "";
+
   const serviceId = validId(serviceValue) ? serviceValue : "";
 
   const page = parseInteger(searchParams.get("page")) || 1;
@@ -621,6 +1335,7 @@ export default function AdminAppointmentsPage() {
   };
 
   const filterKey = JSON.stringify(filters);
+
   const requestKey = JSON.stringify([filterKey, page, attempt]);
 
   const current = result?.key === requestKey ? result : null;
@@ -632,7 +1347,10 @@ export default function AdminAppointmentsPage() {
 
   const filtered = Object.values(filters).some(Boolean);
 
-  // Load appointments using documented admin filters.
+  // ==========================================================
+  // LOAD APPOINTMENTS
+  // ==========================================================
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -708,7 +1426,10 @@ export default function AdminAppointmentsPage() {
     return () => controller.abort();
   }, [status, from, to, customerId, staffId, serviceId, page, requestKey]);
 
-  // Keep appointment status eligibility updated.
+  // ==========================================================
+  // UPDATE APPOINTMENT STATUS ELIGIBILITY
+  // ==========================================================
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
@@ -717,11 +1438,17 @@ export default function AdminAppointmentsPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  // ==========================================================
+  // FILTER AND PAGINATION CONTROLS
+  // ==========================================================
+
   function updateFilters(nextFilters, nextPage = 1) {
     const params = new URLSearchParams();
 
     Object.entries(nextFilters).forEach(([key, value]) => {
-      if (value) params.set(key, String(value));
+      if (value) {
+        params.set(key, String(value));
+      }
     });
 
     if (nextPage > 1) {
@@ -731,164 +1458,89 @@ export default function AdminAppointmentsPage() {
     setSearchParams(params);
   }
 
+  function resetFilters() {
+    updateFilters(EMPTY_FILTERS, 1);
+  }
+
   function refresh() {
     setNow(Date.now());
     setAttempt((previous) => previous + 1);
   }
 
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
-    <section className="flex min-w-0 flex-col gap-6">
+    <section
+      aria-labelledby="admin-appointments-title"
+      className="
+        flex min-w-0 flex-col gap-6
+        font-sans text-ink sm:gap-8
+      "
+    >
       {/* Page heading */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1
-            className="
-            font-display !text-3xl !font-extrabold
-            !tracking-headline text-ink
-          "
-          >
-            Appointment management
-          </h1>
 
-          <p className="max-w-xl text-sm leading-6 text-muted">
-            Monitor salon bookings, customer visits, appointment schedules and
-            service outcomes.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={refresh}
-          className={SECONDARY}
-        >
-          Refresh appointments
-        </button>
-      </header>
+      <PageHeader loading={loading} onRefresh={refresh} />
 
       {/* Appointment filters */}
+
       <AppointmentFilters
         key={filterKey}
         filters={filters}
         onApply={updateFilters}
       />
 
-      {/* Results summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm text-muted">
-          {loading
-            ? "Loading appointments..."
-            : error
-              ? "Appointments unavailable"
-              : pagination?.total != null
-                ? `${pagination.total} appointments found`
-                : `${appointments.length} appointments loaded`}
-        </p>
+      {/* Results toolbar */}
 
-        <span className="text-xs font-medium text-muted">
-          All appointment times in IST
-        </span>
-      </div>
+      <ResultsToolbar
+        loading={loading}
+        error={error}
+        total={pagination?.total}
+        count={appointments.length}
+        filtered={filtered}
+        onReset={resetFilters}
+      />
 
       {/* Appointment results */}
-      <div aria-busy={loading}>
+
+      <div aria-busy={loading} className="min-w-0">
         {loading ? (
           <AppointmentsSkeleton />
         ) : error ? (
           <div className={`${CARD} flex flex-col gap-4`}>
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft p-4 text-sm text-danger"
-            >
-              {error}
-            </p>
+            <FormError message={error} />
 
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={refresh} className={SECONDARY}>
+              <Button variant="secondary" onClick={refresh}>
                 Try again
-              </button>
+              </Button>
 
-              <button
-                type="button"
-                onClick={() => updateFilters(EMPTY_FILTERS)}
-                className={SECONDARY}
-              >
+              <Button variant="ghost" onClick={resetFilters}>
                 Reset filters
-              </button>
+              </Button>
             </div>
           </div>
         ) : appointments.length ? (
-          <AppointmentsTable appointments={appointments} now={now} />
+          <AppointmentResults appointments={appointments} now={now} />
         ) : (
-          <EmptyState
-            filtered={filtered || page > 1}
-            onReset={() => updateFilters(EMPTY_FILTERS)}
-          />
+          <EmptyState filtered={filtered || page > 1} onReset={resetFilters} />
         )}
       </div>
 
       {/* Server-driven pagination */}
+
       {!loading && !error && (page > 1 || pagination?.totalPages > 1) && (
-        <nav
-          aria-label="Appointment pagination"
-          className={`
-              ${CARD}
-              flex flex-wrap items-center
-              justify-between gap-3
-            `}
-        >
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => updateFilters(filters, page - 1)}
-            className={SECONDARY}
-          >
-            Previous
-          </button>
-
-          <span className="text-sm font-medium text-muted">
-            Page {pagination.page}
-            {pagination.totalPages !== null &&
-              ` of ${Math.max(1, pagination.totalPages)}`}
-          </span>
-
-          <button
-            type="button"
-            disabled={
-              pagination.totalPages === null || page >= pagination.totalPages
-            }
-            onClick={() => updateFilters(filters, page + 1)}
-            className={SECONDARY}
-          >
-            Next
-            <BrandIcon name="arrow" size={16} />
-          </button>
-        </nav>
+        <Pagination
+          page={page}
+          pagination={pagination}
+          onChange={(nextPage) => updateFilters(filters, nextPage)}
+        />
       )}
 
-      {/* Management and payment information */}
-      <div
-        className="
-        flex items-start gap-3 rounded-xl
-        border border-brand-accent/30 bg-brand-soft p-4
-      "
-      >
-        <span className="mt-0.5 shrink-0 text-brand">
-          <BrandIcon name="info" size={19} />
-        </span>
+      {/* Appointment management information */}
 
-        <div className="flex flex-col gap-1">
-          <p className="text-xs font-semibold text-brand">
-            Appointment management
-          </p>
-
-          <p className="text-xs leading-5 text-muted">
-            Open an appointment to manage its schedule or status. Completion and
-            no-show updates are available only after the scheduled service end
-            time. Payment amounts represent Razorpay Test Mode transactions.
-          </p>
-        </div>
-      </div>
+      <ManagementNotice />
     </section>
   );
 }

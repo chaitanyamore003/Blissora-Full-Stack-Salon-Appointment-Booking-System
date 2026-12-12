@@ -1,18 +1,30 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useId, useState } from "react";
+
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  matchPath,
+} from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import { getRoleHome } from "../routes/rolePaths";
 
 import TopNav from "../components/layout/TopNav";
+import BrandIcon from "../components/brand/BrandIcon";
 
 import "../styles/blissora-ui.css";
 
-// Account navigation
+// ============================================================
+// ACCOUNT NAVIGATION
+// ============================================================
+
 const OVERVIEW_TAB = {
   to: "/account",
   label: "Overview",
   description: "Your account at a glance",
-  icon: "overview",
+  icon: "grid",
   end: true,
 };
 
@@ -27,7 +39,7 @@ const CUSTOMER_TABS = [
     to: "/account/reviews",
     label: "My reviews",
     description: "Manage your feedback",
-    icon: "star",
+    icon: "heart",
   },
 ];
 
@@ -36,13 +48,13 @@ const SETTINGS_TABS = [
     to: "/account/profile",
     label: "Profile",
     description: "Personal information",
-    icon: "profile",
+    icon: "user",
   },
   {
     to: "/account/password",
     label: "Password",
     description: "Password and security",
-    icon: "password",
+    icon: "lock",
   },
 ];
 
@@ -51,160 +63,268 @@ const ROLE_CONFIG = {
     label: "Customer account",
     workspace: null,
   },
+
   STAFF: {
     label: "Staff account",
     workspace: "Staff dashboard",
   },
+
   ADMIN: {
     label: "Administrator account",
     workspace: "Admin workspace",
   },
 };
 
-const FOCUS_CLASSES = `
+const DEFAULT_ROLE_CONFIG = {
+  label: "Your account",
+  workspace: null,
+};
+
+const FOCUS = `
   focus-visible:outline-none
   focus-visible:ring-2
   focus-visible:ring-brand
   focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
 `;
 
-// Account icons
-function AccountIcon({ name, className = "h-5 w-5" }) {
+// ============================================================
+// HELPERS
+// ============================================================
+
+function getRoleConfig(role) {
+  return Object.hasOwn(ROLE_CONFIG, role)
+    ? ROLE_CONFIG[role]
+    : DEFAULT_ROLE_CONFIG;
+}
+
+function getAccountTabs(role) {
+  return [
+    OVERVIEW_TAB,
+
+    ...(role === "CUSTOMER" ? CUSTOMER_TABS : []),
+
+    ...SETTINGS_TABS,
+  ];
+}
+
+function getActiveSection(pathname, role) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-      focusable="false"
-    >
-      {name === "overview" && (
-        <>
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </>
-      )}
-
-      {name === "calendar" && (
-        <>
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M16 3v4M8 3v4M3 10h18" />
-          <path d="m9 15 2 2 4-4" />
-        </>
-      )}
-
-      {name === "star" && (
-        <path d="m12 3 2.8 5.7 6.3.9-4.55 4.45 1.07 6.3L12 17.4l-5.62 2.95 1.07-6.3L2.9 9.6l6.3-.9L12 3Z" />
-      )}
-
-      {name === "profile" && (
-        <>
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M4.5 20v-1a5.5 5.5 0 0 1 5.5-5.5h4a5.5 5.5 0 0 1 5.5 5.5v1" />
-        </>
-      )}
-
-      {name === "password" && (
-        <>
-          <rect x="5" y="10" width="14" height="11" rx="2" />
-          <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2" />
-        </>
-      )}
-
-      {name === "chevron" && <path d="m9 18 6-6-6-6" />}
-
-      {name === "workspace" && (
-        <>
-          <rect x="3" y="7" width="18" height="14" rx="2" />
-          <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          <path d="M3 13h18M10 13v2h4v-2" />
-        </>
-      )}
-
-      {name === "external" && <path d="M7 17 17 7M7 7h10v10" />}
-
-      {name === "shield" && (
-        <>
-          <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" />
-          <path d="m9 12 2 2 4-4" />
-        </>
-      )}
-    </svg>
+    getAccountTabs(role).find((tab) =>
+      matchPath(
+        {
+          path: tab.to,
+          end: tab.end ?? false,
+        },
+        pathname,
+      ),
+    ) || OVERVIEW_TAB
   );
 }
 
-// Individual navigation item
-function AccountNavItem({ to, label, description, icon, end }) {
+function getInitials(name) {
+  return (
+    (name || "Blissora member")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "B"
+  );
+}
+
+// ============================================================
+// ACCOUNT AVATAR
+// ============================================================
+
+function AccountAvatar({ name, compact = false }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`
+        flex shrink-0 items-center justify-center
+        bg-brand font-display font-extrabold
+        tracking-tight text-brand-on
+
+        ${
+          compact
+            ? "h-10 w-10 rounded-xl text-sm"
+            : "h-12 w-12 rounded-xl text-lg"
+        }
+      `}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
+
+// ============================================================
+// ACCOUNT IDENTITY
+// ============================================================
+
+function AccountIdentity({ user }) {
+  const name = user?.name?.trim() || "Blissora member";
+
+  const roleConfig = getRoleConfig(user?.role);
+
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-line
+        bg-canvas p-4
+      "
+    >
+      {/* Account information */}
+
+      <div className="flex min-w-0 items-center gap-3">
+        <AccountAvatar name={name} />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p title={name} className="truncate text-sm font-bold text-ink">
+            {name}
+          </p>
+
+          <p className="text-xs leading-5 text-muted">{roleConfig.label}</p>
+        </div>
+      </div>
+
+      {/* Account email */}
+
+      {user?.email && (
+        <div className="flex min-w-0 items-center gap-2">
+          <BrandIcon name="mail" size={15} className="text-muted" />
+
+          <p title={user.email} className="min-w-0 truncate text-xs text-muted">
+            {user.email}
+          </p>
+        </div>
+      )}
+
+      {/* Account role */}
+
+      <div className="flex items-center gap-2 border-t border-line pt-3">
+        <BrandIcon name="shield" size={16} className="text-brand-text" />
+
+        <span className="text-[11px] font-semibold text-brand-text">
+          Personal account
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// ACCOUNT NAVIGATION ITEM
+// ============================================================
+
+function AccountNavItem({ to, label, description, icon, end, onNavigate }) {
   return (
     <NavLink
       to={to}
       end={end}
+      onClick={onNavigate}
       className={({ isActive }) =>
-        [
-          FOCUS_CLASSES,
+        `
+          ${FOCUS}
+          group relative flex min-w-0
+          items-center gap-3
+          rounded-xl border px-3 py-3
+          text-left transition-colors duration-200
+          motion-reduce:transition-none
 
-          "group flex min-w-0 flex-col",
-          "items-center justify-center gap-2",
-          "rounded-xl border px-2 py-3",
-          "text-center text-xs font-semibold",
-          "transition-colors duration-200",
-          "motion-reduce:transition-none",
-
-          // Desktop navigation
-          "lg:min-h-[68px] lg:flex-row",
-          "lg:justify-start lg:gap-3",
-          "lg:px-3 lg:text-left lg:text-sm",
-
-          isActive
-            ? "border-brand-accent/60 bg-brand-soft !text-brand"
-            : "border-transparent !text-muted hover:bg-canvas hover:!text-ink",
-        ].join(" ")
+          ${
+            isActive
+              ? `
+                  border-brand/20
+                  bg-brand-soft !text-brand-text
+                `
+              : `
+                  border-transparent
+                  !text-muted
+                  hover:border-line
+                  hover:bg-secondary
+                  hover:!text-ink
+                `
+          }
+        `
       }
     >
       {({ isActive }) => (
         <>
-          <span
-            className={[
-              "flex h-9 w-9 shrink-0 items-center",
-              "justify-center rounded-[10px]",
-              "transition-colors duration-200",
-              "motion-reduce:transition-none",
+          {/* Active route indicator */}
 
-              isActive
-                ? "bg-brand text-white"
-                : "bg-canvas text-muted group-hover:text-brand",
-            ].join(" ")}
+          {isActive && (
+            <span
+              aria-hidden="true"
+              className="
+                absolute bottom-3 left-0 top-3
+                w-[3px] rounded-r-full bg-brand
+              "
+            />
+          )}
+
+          {/* Navigation icon */}
+
+          <span
+            className={`
+              flex h-10 w-10 shrink-0
+              items-center justify-center
+              rounded-[10px]
+              transition-colors duration-200
+              motion-reduce:transition-none
+
+              ${
+                isActive
+                  ? "bg-brand text-brand-on"
+                  : `
+                      bg-secondary text-muted
+                      group-hover:bg-brand-soft
+                      group-hover:text-brand-text
+                    `
+              }
+            `}
           >
-            <AccountIcon name={icon} />
+            <BrandIcon name={icon} size={20} />
           </span>
 
-          <span className="min-w-0 lg:flex-1">
-            <span className="block break-words leading-5">{label}</span>
+          {/* Navigation text */}
 
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span
-              className="
-                mt-1 hidden text-[11px]
-                font-normal leading-4 text-muted
-                lg:block
-              "
+              className={`
+                break-words text-sm
+                font-semibold leading-5
+
+                ${isActive ? "text-brand-text" : "text-ink"}
+              `}
             >
+              {label}
+            </span>
+
+            <span className="text-[11px] leading-4 text-muted">
               {description}
             </span>
           </span>
 
-          <AccountIcon
+          {/* Navigation arrow */}
+
+          <BrandIcon
             name="chevron"
-            className={[
-              "hidden h-4 w-4 shrink-0 lg:block",
-              isActive ? "text-brand" : "text-muted/50",
-            ].join(" ")}
+            size={15}
+            className={`
+              shrink-0
+              transition-transform duration-200
+              motion-reduce:transition-none
+              motion-reduce:transform-none
+
+              ${
+                isActive
+                  ? "text-brand-text"
+                  : "text-muted group-hover:translate-x-0.5"
+              }
+            `}
           />
         </>
       )}
@@ -212,191 +332,536 @@ function AccountNavItem({ to, label, description, icon, end }) {
   );
 }
 
-// Shared account sidebar
-function AccountSidebar({ user }) {
-  const role = user?.role;
+// ============================================================
+// NAVIGATION GROUP
+// ============================================================
+
+function NavigationGroup({ title, tabs, separated = false, onNavigate }) {
+  return (
+    <div
+      className={`
+        flex min-w-0 flex-col gap-2
+
+        ${separated ? "border-t border-line pt-4" : ""}
+      `}
+    >
+      <p
+        className="
+          px-3 text-[10px] font-bold uppercase
+          tracking-[0.14em] text-muted
+        "
+      >
+        {title}
+      </p>
+
+      <div className="grid min-w-0 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+        {tabs.map((tab) => (
+          <AccountNavItem key={tab.to} {...tab} onNavigate={onNavigate} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// ROLE-AWARE ACCOUNT NAVIGATION
+// ============================================================
+
+function AccountNavigation({ role, onNavigate }) {
   const isCustomer = role === "CUSTOMER";
 
-  const roleConfig = Object.hasOwn(ROLE_CONFIG, role)
-    ? ROLE_CONFIG[role]
-    : { label: "Your account", workspace: null };
+  return (
+    <nav aria-label="Account sections" className="flex min-w-0 flex-col gap-4">
+      {/* Overview and customer account pages */}
 
-  const tabs = [
-    OVERVIEW_TAB,
-    ...(isCustomer ? CUSTOMER_TABS : []),
-    ...SETTINGS_TABS,
-  ];
+      <NavigationGroup
+        title="My account"
+        tabs={[OVERVIEW_TAB, ...(isCustomer ? CUSTOMER_TABS : [])]}
+        onNavigate={onNavigate}
+      />
+
+      {/* Shared account settings */}
+
+      <NavigationGroup
+        title="Preferences"
+        tabs={SETTINGS_TABS}
+        separated
+        onNavigate={onNavigate}
+      />
+    </nav>
+  );
+}
+
+// ============================================================
+// ACCOUNT INTRODUCTION
+// ============================================================
+
+function AccountIntroduction({ role }) {
+  const isCustomer = role === "CUSTOMER";
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand" />
+
+        <span
+          className="
+            text-[10px] font-bold uppercase
+            tracking-[0.14em] text-brand-text
+          "
+        >
+          {isCustomer ? "YOUR PERSONAL SPACE" : "ACCOUNT SETTINGS"}
+        </span>
+      </div>
+
+      <p
+        className="
+          font-display text-[28px]
+          font-extrabold leading-tight
+          tracking-headline text-ink
+        "
+      >
+        Your account
+        <span className="text-brand">.</span>
+      </p>
+
+      <p className="text-xs leading-6 text-muted">
+        {isCustomer
+          ? "Manage your appointments, reviews and personal information."
+          : "Manage your personal information and account security."}
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// PROFESSIONAL WORKSPACE SHORTCUT
+// ============================================================
+
+function WorkspaceShortcut({ role, onNavigate }) {
+  const roleConfig = getRoleConfig(role);
+
+  if (!roleConfig.workspace) {
+    return null;
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <p
+        className="
+          px-1 text-[10px] font-bold uppercase
+          tracking-[0.14em] text-muted
+        "
+      >
+        PROFESSIONAL WORKSPACE
+      </p>
+
+      <Link
+        to={getRoleHome(role)}
+        onClick={onNavigate}
+        className={`
+          ${FOCUS}
+          group flex min-w-0 items-center gap-3
+          rounded-card border border-line
+          bg-surface p-4 shadow-card
+          transition-colors duration-200
+          hover:border-brand hover:bg-brand-soft
+          motion-reduce:transition-none
+        `}
+      >
+        {/* Workspace icon */}
+
+        <span
+          className="
+            flex h-10 w-10 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft
+            text-brand-text
+            transition-colors duration-200
+            group-hover:bg-brand
+            group-hover:text-brand-on
+            motion-reduce:transition-none
+          "
+        >
+          <BrandIcon
+            name={role === "ADMIN" ? "shield" : "scissors"}
+            size={21}
+          />
+        </span>
+
+        {/* Workspace information */}
+
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm font-bold text-ink">
+            {roleConfig.workspace}
+          </span>
+
+          <span className="text-[11px] leading-5 text-muted">
+            Return to your workspace
+          </span>
+        </span>
+
+        <BrandIcon
+          name="diagonal"
+          size={17}
+          className="
+            shrink-0 text-brand-text
+            transition-transform duration-200
+            group-hover:-translate-y-0.5
+            group-hover:translate-x-0.5
+            motion-reduce:transition-none
+            motion-reduce:transform-none
+          "
+        />
+      </Link>
+    </div>
+  );
+}
+
+// ============================================================
+// ACCOUNT SECURITY NOTICE
+// ============================================================
+
+function AccountSecurityNotice() {
+  return (
+    <aside
+      className="
+        flex min-w-0 items-start gap-3
+        rounded-card border border-line
+        bg-surface p-4
+      "
+    >
+      <span
+        className="
+          flex h-9 w-9 shrink-0
+          items-center justify-center
+          rounded-lg bg-brand-soft text-brand-text
+        "
+      >
+        <BrandIcon name="shield" size={20} />
+      </span>
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="text-xs font-bold text-ink">Account security</p>
+
+        <p className="text-xs leading-5 text-muted">
+          Keep your personal information up to date and protect your account
+          with a strong, unique password.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+// ============================================================
+// CUSTOMER BOOKING SHORTCUT
+// ============================================================
+
+function CustomerBookingShortcut({ onNavigate }) {
+  return (
+    <div
+      className="
+        flex min-w-0 flex-col gap-4
+        rounded-card border border-brand/20
+        bg-brand-soft p-4
+      "
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          className="
+            flex h-10 w-10 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand text-brand-on
+          "
+        >
+          <BrandIcon name="sparkle" size={21} />
+        </span>
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="text-sm font-bold text-ink">A little time for you.</p>
+
+          <p className="text-xs leading-5 text-muted">
+            Discover treatments and book your next salon appointment.
+          </p>
+        </div>
+      </div>
+
+      <Link
+        to="/booking"
+        onClick={onNavigate}
+        className={`
+          ${FOCUS}
+          inline-flex min-h-[40px] w-full
+          items-center justify-center gap-2
+          rounded-xl bg-brand px-4 py-2.5
+          text-xs font-semibold !text-brand-on
+          transition-colors duration-200
+          hover:bg-brand-hover
+          motion-reduce:transition-none
+        `}
+      >
+        Book appointment
+        <BrandIcon name="arrow" size={16} />
+      </Link>
+    </div>
+  );
+}
+
+// ============================================================
+// DESKTOP ACCOUNT SIDEBAR
+// ============================================================
+
+function AccountSidebar({ user }) {
+  const role = user?.role;
+
+  return (
+    <aside
+      aria-label="Account sidebar"
+      className="
+        hidden min-w-0
+        lg:sticky lg:top-24
+        lg:flex lg:max-h-[calc(100dvh-7rem)]
+        lg:flex-col lg:gap-5
+        lg:overflow-y-auto
+        lg:overscroll-contain
+        lg:pr-1 lg:pb-2
+        [scrollbar-width:thin]
+      "
+    >
+      {/* Account heading */}
+
+      <div className="shrink-0">
+        <AccountIntroduction role={role} />
+      </div>
+
+      {/* Account identity and navigation */}
+
+      <div
+        className="
+          flex min-w-0 shrink-0 flex-col gap-5
+          rounded-panel border border-line
+          bg-surface p-3 shadow-card
+        "
+      >
+        <AccountIdentity user={user} />
+
+        <AccountNavigation role={role} />
+      </div>
+
+      {/* Role-specific shortcuts */}
+
+      <div className="flex min-w-0 shrink-0 flex-col gap-4">
+        {role === "CUSTOMER" ? (
+          <CustomerBookingShortcut />
+        ) : (
+          <WorkspaceShortcut role={role} />
+        )}
+
+        <AccountSecurityNotice />
+      </div>
+    </aside>
+  );
+}
+
+// ============================================================
+// MOBILE ACCOUNT NAVIGATION
+// ============================================================
+
+function MobileAccountNavigation({ user, pathname }) {
+  const menuId = useId();
+
+  const [open, setOpen] = useState(false);
+
+  const role = user?.role;
 
   const name = user?.name?.trim() || "Blissora member";
 
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join("") || "B";
+  const roleConfig = getRoleConfig(role);
+
+  const activeSection = getActiveSection(pathname, role);
+
+  function closeMenu() {
+    setOpen(false);
+  }
 
   return (
-    <aside className="min-w-0">
-      {/* Account heading */}
-      <div className="mb-6 flex flex-col gap-2">
-        <p
-          className="
-            text-[11px] font-semibold uppercase
-            tracking-eyebrow text-brand
-          "
-        >
-          {isCustomer ? "Your personal space" : "Account settings"}
-        </p>
+    <aside
+      aria-label="Mobile account navigation"
+      className="flex min-w-0 flex-col gap-4 lg:hidden"
+    >
+      {/* Compact account identity */}
 
-        <p
-          className="
-            font-display text-[30px]
-            font-extrabold leading-tight
-            tracking-headline text-ink
-          "
-        >
-          Your account.
-        </p>
-
-        <p className="text-sm leading-6 text-muted">
-          {isCustomer
-            ? "Manage your appointments, reviews and personal information."
-            : "Manage your personal information and account security."}
-        </p>
-      </div>
-
-      {/* Account identity */}
       <div
         className="
-          mb-4 flex items-center gap-3
+          flex min-w-0 items-center gap-3
           rounded-card border border-line
-          bg-surface p-4
+          bg-surface p-4 shadow-card
         "
       >
-        <div
-          aria-hidden="true"
-          className="
-            flex h-12 w-12 shrink-0
-            items-center justify-center
-            rounded-full bg-brand-soft
-            font-display text-base
-            font-bold text-brand
-          "
-        >
-          {initials}
-        </div>
+        <AccountAvatar name={name} compact />
 
-        <div className="min-w-0 flex-1">
-          <p title={name} className="truncate text-sm font-semibold text-ink">
-            {name}
-          </p>
-
-          <p className="mt-1 text-xs text-muted">{roleConfig.label}</p>
-        </div>
-
-        <AccountIcon name="shield" className="h-5 w-5 shrink-0 text-brand" />
-      </div>
-
-      {/* Role-aware account navigation */}
-      <nav
-        aria-label="Account sections"
-        className={[
-          "grid grid-cols-3 gap-1.5",
-          "rounded-card border border-line",
-          "bg-surface p-2 shadow-soft",
-          isCustomer ? "sm:grid-cols-5" : "",
-          "lg:grid-cols-1",
-        ].join(" ")}
-      >
-        {tabs.map((tab) => (
-          <AccountNavItem key={tab.to} {...tab} />
-        ))}
-      </nav>
-
-      {/* Staff and administrator workspace navigation */}
-      {roleConfig.workspace && (
-        <div className="mt-5 border-t border-line pt-5">
-          <p
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span
             className="
-              mb-3 px-1 text-[10px]
-              font-semibold uppercase
-              tracking-eyebrow text-muted
+              text-[10px] font-bold uppercase
+              tracking-[0.12em] text-brand-text
             "
           >
-            Professional workspace
-          </p>
+            {roleConfig.label}
+          </span>
 
-          <Link
-            to={getRoleHome(role)}
-            className={`
-              ${FOCUS_CLASSES}
-              group flex items-center gap-3
-              rounded-card border border-line
-              bg-surface p-3
-              transition-colors duration-200
-              hover:border-brand-accent
-              hover:bg-brand-soft
-              motion-reduce:transition-none
-            `}
-          >
+          <p title={name} className="truncate text-sm font-bold text-ink">
+            {name}
+          </p>
+        </div>
+
+        <span
+          className="
+            flex h-9 w-9 shrink-0
+            items-center justify-center
+            rounded-xl bg-brand-soft text-brand-text
+          "
+        >
+          <BrandIcon name="shield" size={20} />
+        </span>
+      </div>
+
+      {/* Collapsible account menu */}
+
+      <div
+        className="
+          min-w-0 overflow-hidden
+          rounded-card border border-line
+          bg-surface shadow-card
+        "
+      >
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => setOpen((previous) => !previous)}
+          className={`
+            ${FOCUS}
+            flex w-full min-w-0 items-center
+            justify-between gap-3 p-4
+            text-left transition-colors duration-200
+            hover:bg-secondary
+            focus-visible:ring-inset
+            motion-reduce:transition-none
+          `}
+        >
+          {/* Active account section */}
+
+          <span className="flex min-w-0 items-center gap-3">
             <span
               className="
                 flex h-10 w-10 shrink-0
                 items-center justify-center
-                rounded-xl bg-brand-soft text-brand
+                rounded-xl bg-brand text-brand-on
               "
             >
-              <AccountIcon name="workspace" />
+              <BrandIcon name={activeSection.icon} size={21} />
             </span>
 
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-ink">
-                {roleConfig.workspace}
-              </span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-[11px] text-muted">Current section</span>
 
-              <span className="mt-1 block text-xs text-muted">
-                Return to your workspace
+              <span className="break-words text-sm font-bold text-ink">
+                {activeSection.label}
               </span>
             </span>
+          </span>
 
-            <AccountIcon
-              name="external"
-              className="h-4 w-4 shrink-0 text-brand"
-            />
-          </Link>
-        </div>
-      )}
+          {/* Expand/collapse control */}
 
-      {/* Account security information */}
-      <div
-        className="
-          mt-6 hidden items-start gap-3
-          border-t border-line px-1 pt-6
-          lg:flex
-        "
-      >
-        <AccountIcon
-          name="shield"
-          className="mt-0.5 h-4 w-4 shrink-0 text-brand"
-        />
+          <span
+            className="
+              flex shrink-0 items-center
+              gap-2 text-muted
+            "
+          >
+            <span className="hidden text-xs font-medium min-[380px]:block">
+              {open ? "Close menu" : "Account menu"}
+            </span>
 
-        <div>
-          <p className="text-xs font-semibold text-ink">Account security</p>
+            <span
+              className={`
+                flex h-8 w-8 items-center
+                justify-center rounded-full
+                border border-line bg-canvas
+                transition-transform duration-200
+                motion-reduce:transition-none
 
-          <p className="mt-1 text-xs leading-5 text-muted">
-            Keep your personal information up to date and use a strong password.
-          </p>
+                ${open ? "rotate-180" : ""}
+              `}
+            >
+              <BrandIcon name="down" size={17} />
+            </span>
+          </span>
+        </button>
+
+        {/* Expanded account navigation */}
+
+        <div id={menuId} hidden={!open}>
+          <div className="flex min-w-0 flex-col gap-4 border-t border-line p-3">
+            <AccountNavigation role={role} onNavigate={closeMenu} />
+
+            {role === "CUSTOMER" ? (
+              <CustomerBookingShortcut onNavigate={closeMenu} />
+            ) : (
+              <WorkspaceShortcut role={role} onNavigate={closeMenu} />
+            )}
+
+            <AccountSecurityNotice />
+          </div>
         </div>
       </div>
     </aside>
   );
 }
 
-// Account layout
+// ============================================================
+// ACCOUNT FOOTER
+// ============================================================
+
+function AccountWorkspaceFooter() {
+  return (
+    <footer
+      className="
+        mt-8 flex min-w-0 flex-wrap
+        items-center justify-between gap-3
+        border-t border-line py-5
+      "
+    >
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand" />
+
+        <span className="text-xs font-semibold text-ink">Blissora</span>
+
+        <span className="text-xs text-muted">· Your account</span>
+      </div>
+
+      <span
+        className="
+          inline-flex items-center gap-1.5
+          text-[11px] font-medium text-muted
+        "
+      >
+        <BrandIcon name="lock" size={14} />
+        Account settings and preferences
+      </span>
+    </footer>
+  );
+}
+
+// ============================================================
+// MAIN ACCOUNT LAYOUT
+// ============================================================
+
 export default function AccountLayout() {
   const { user } = useAuth();
+
+  const location = useLocation();
 
   return (
     <div
@@ -407,56 +872,80 @@ export default function AccountLayout() {
         supports-[height:100dvh]:min-h-dvh
       "
     >
-      {/* Accessibility */}
+      {/* Accessibility: skip navigation */}
+
       <a
         href="#main-content"
         className="
-          sr-only focus:not-sr-only
-          focus:fixed focus:left-4 focus:top-4
-          focus:z-[100] focus:rounded-lg
+          sr-only
+          focus:not-sr-only focus:fixed
+          focus:left-4 focus:top-4
+          focus:z-[100] focus:rounded-xl
           focus:bg-brand focus:px-5 focus:py-3
           focus:text-sm focus:font-semibold
-          focus:text-white focus:outline
-          focus:outline-2 focus:outline-offset-4
+          focus:!text-brand-on
+          focus:outline focus:outline-2
+          focus:outline-offset-4
           focus:outline-brand
         "
       >
         Skip to main content
       </a>
 
+      {/* Shared application navbar */}
+
       <TopNav />
 
-      {/* Shared account workspace */}
+      {/* Account workspace */}
+
       <div
         className="
-          mx-auto w-full max-w-content flex-1
+          mx-auto w-full max-w-[1440px] flex-1
           px-4 py-6
-          sm:px-6 sm:py-10
-          lg:px-10 lg:py-12
+          sm:px-6 sm:py-8
+          lg:px-8 lg:py-10
+          xl:px-10
         "
       >
         <div
           className="
-            grid min-w-0 items-start gap-8
-            lg:grid-cols-[17rem_minmax(0,1fr)]
-            lg:gap-12 xl:gap-16
+            grid min-w-0 items-start gap-6
+            lg:grid-cols-[248px_minmax(0,1fr)]
+            lg:gap-8
+            xl:grid-cols-[264px_minmax(0,1fr)]
+            xl:gap-10
           "
         >
+          {/* Desktop sidebar */}
+
           <AccountSidebar user={user} />
 
-          {/* Nested account page */}
-          <main
-            id="main-content"
-            tabIndex={-1}
-            className="
-              bl-account-content min-w-0
-              scroll-mt-24
-            "
-          >
-            <div className="w-full max-w-4xl">
-              <Outlet />
-            </div>
-          </main>
+          {/* Mobile and tablet navigation */}
+
+          <MobileAccountNavigation
+            key={`${user?.role}:${location.pathname}`}
+            user={user}
+            pathname={location.pathname}
+          />
+
+          {/* Nested account pages */}
+
+          <div className="min-w-0">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="
+                bl-account-content
+                min-w-0 scroll-mt-28
+              "
+            >
+              <div className="w-full max-w-4xl">
+                <Outlet />
+              </div>
+            </main>
+
+            <AccountWorkspaceFooter />
+          </div>
         </div>
       </div>
     </div>
