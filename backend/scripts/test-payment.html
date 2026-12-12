@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Blissora Payment Test</title>
+  </head>
+  <body>
+    <h2>Blissora - Test Payment</h2>
+
+    <p>Paste the complete appointment creation response:</p>
+
+    <textarea id="booking" rows="15" cols="70"></textarea>
+
+    <p>
+      <button id="pay">Pay Now</button>
+    </p>
+
+    <pre id="result"></pre>
+
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+    <script>
+      document.getElementById("pay").onclick = () => {
+        const booking = JSON.parse(
+          document.getElementById("booking").value,
+        ).data;
+
+        const payment = booking.payment;
+
+        if (!payment.keyId.startsWith("rzp_test_")) {
+          alert("Only Test Mode is allowed");
+          return;
+        }
+
+        const checkout = new Razorpay({
+          key: payment.keyId,
+          order_id: payment.razorpayOrderId,
+          amount: payment.amountPaise,
+          currency: payment.currency,
+          name: "Blissora",
+          description: booking.serviceName,
+
+          handler: (response) => {
+            document.getElementById("result").textContent = JSON.stringify(
+              response,
+              null,
+              2,
+            );
+          },
+
+          theme: {
+            color: "#9B82BC",
+          },
+        });
+
+        checkout.open();
+      };
+    </script>
+  </body>
+</html>

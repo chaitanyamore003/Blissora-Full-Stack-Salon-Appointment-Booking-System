@@ -1,0 +1,38 @@
+# --- Dependencies ---
+node_modules/
+
+# --- Environment variables (NEVER commit) ---
+.env
+.env.local
+.env.*.local
+*.env
+
+# --- Build output ---
+dist/
+build/
+
+# --- Logs ---
+logs/
+*.log
+npm-debug.log*
+
+# --- Runtime ---
+pids/
+*.pid
+*.seed
+
+# --- Coverage & test output ---
+coverage/
+
+# --- Uploads / user files ---
+uploads/
+
+# --- Editor / OS ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# --- Process manager (PM2, etc.) ---
+.pm2/

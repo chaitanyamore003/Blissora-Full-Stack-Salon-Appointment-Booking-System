@@ -1,0 +1,877 @@
+/* =========================================================
+   BLISSORA — AUTHENTICATION MODAL
+   ========================================================= */
+
+.bl-auth-modal {
+  position: fixed;
+  inset: 0;
+
+  width: min(1040px, calc(100% - 64px));
+  max-width: none;
+  max-height: calc(100dvh - 64px);
+
+  margin: auto;
+  padding: 0;
+
+  overflow: hidden;
+
+  border: 1px solid var(--theme-border);
+  border-radius: 24px;
+
+  background: var(--theme-surface);
+  color: var(--theme-text);
+
+  font-family: var(--theme-font);
+
+  box-shadow: 0 30px 100px rgb(0 0 0 / 25%);
+}
+
+/* =========================================================
+   BACKDROP
+   ========================================================= */
+
+.bl-auth-modal::backdrop {
+  background: rgb(0 0 0 / 55%);
+
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+
+  animation: auth-backdrop-in 200ms ease-out both;
+}
+
+html[data-theme="dark"] .bl-auth-modal::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+/* =========================================================
+   TWO-COLUMN LAYOUT
+   ========================================================= */
+
+.bl-auth-modal[open] {
+  animation: auth-modal-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bl-auth-modal-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+
+  min-height: min(620px, calc(100dvh - 66px));
+  max-height: calc(100dvh - 66px);
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   LEFT — HERO PANEL
+   ========================================================= */
+
+.bl-auth-modal-hero {
+  position: relative;
+  isolation: isolate;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+
+  min-width: 0;
+  padding: 36px;
+
+  overflow: hidden;
+
+  border-right: 1px solid #383838;
+
+  background: #111111;
+  color: #ffffff;
+}
+
+/* =========================================================
+   BRAND
+   ========================================================= */
+
+.bl-auth-modal-brand {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 10px;
+  min-width: 0;
+}
+
+.bl-auth-modal-brand img {
+  display: block;
+  flex-shrink: 0;
+
+  width: 40px;
+  height: 40px;
+
+  border-radius: 50%;
+
+  background: #ffffff;
+
+  object-fit: contain;
+}
+
+.bl-auth-modal-brand > span {
+  color: #ffffff;
+
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.075em;
+}
+
+.bl-auth-modal-brand > span > span {
+  color: #ff0049;
+}
+
+/* =========================================================
+   HERO CONTENT
+   ========================================================= */
+
+.bl-auth-hero-content {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  gap: 22px;
+  padding-block: 36px 12px;
+}
+
+.bl-auth-hero-badge {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 8px;
+  padding: 8px 12px;
+
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 999px;
+
+  background: rgb(255 255 255 / 4%);
+  color: #ffffff;
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.bl-auth-hero-badge > span {
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: #ff0049;
+
+  box-shadow: 0 0 12px rgb(255 0 73 / 50%);
+}
+
+.bl-auth-modal-hero .bl-auth-hero-title {
+  margin: 0;
+
+  color: #ffffff;
+
+  font-size: clamp(40px, 4.2vw, 60px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.065em;
+}
+
+.bl-auth-hero-title em {
+  color: #ff0049;
+  font-style: normal;
+}
+
+.bl-auth-modal-hero .bl-auth-hero-description {
+  max-width: 340px;
+  margin: 0;
+
+  color: #bcbcbc;
+
+  font-size: 14px;
+  line-height: 1.85;
+}
+
+/* Hero illustration */
+
+.bl-auth-hero-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  max-width: 340px;
+}
+
+.bl-auth-hero-art svg {
+  display: block;
+
+  width: 100%;
+  max-height: 170px;
+}
+
+/* =========================================================
+   DECORATIVE ORBITS
+   ========================================================= */
+
+.bl-auth-orbit {
+  position: absolute;
+  z-index: -1;
+
+  pointer-events: none;
+
+  border-radius: 50%;
+}
+
+.bl-auth-orbit-primary {
+  top: -145px;
+  right: -155px;
+
+  width: 340px;
+  height: 340px;
+
+  border: 42px solid #ff0049;
+}
+
+.bl-auth-orbit-secondary {
+  right: -120px;
+  bottom: -160px;
+
+  width: 320px;
+  height: 320px;
+
+  border: 1px solid rgb(255 255 255 / 10%);
+}
+
+.bl-auth-orbit-outline {
+  right: -88px;
+  bottom: -130px;
+
+  width: 260px;
+  height: 260px;
+
+  border: 1px solid rgb(255 255 255 / 8%);
+}
+
+/* =========================================================
+   HERO FOOTER
+   ========================================================= */
+
+.bl-auth-hero-footer {
+  display: flex;
+  align-items: center;
+
+  gap: 16px;
+
+  color: #aaaaaa;
+
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.bl-auth-hero-footer-line {
+  flex: 1;
+
+  height: 1px;
+
+  background: rgb(255 255 255 / 16%);
+}
+
+/* =========================================================
+   RIGHT — FORM PANEL
+   ========================================================= */
+
+.bl-auth-modal-form {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+
+  background: var(--theme-surface);
+  color: var(--theme-text);
+}
+
+/* =========================================================
+   FORM HEADER
+   ========================================================= */
+
+.bl-auth-modal-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+  padding: 24px 28px;
+}
+
+/* Back to home */
+
+.bl-auth-modal-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 40px;
+  gap: 9px;
+  padding: 9px 14px;
+
+  border: 1px solid var(--theme-border);
+  border-radius: 999px;
+
+  background: transparent;
+  color: var(--theme-text);
+
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    border-color 180ms ease;
+}
+
+.bl-auth-modal-back:hover {
+  border-color: var(--theme-brand);
+
+  background: var(--theme-brand-soft);
+  color: var(--theme-brand-text);
+}
+
+.bl-auth-modal-back svg {
+  transition: transform 180ms ease;
+}
+
+.bl-auth-modal-back:hover svg {
+  transform: translateX(-3px);
+}
+
+/* Close button */
+
+.bl-auth-modal-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+
+  width: 40px;
+  height: 40px;
+  padding: 0;
+
+  border: 1px solid var(--theme-border);
+  border-radius: 50%;
+
+  background: transparent;
+  color: var(--theme-text);
+
+  cursor: pointer;
+
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.bl-auth-modal-close:hover {
+  border-color: var(--theme-brand);
+
+  background: var(--theme-brand);
+  color: var(--theme-on-brand);
+
+  transform: rotate(90deg);
+}
+
+.bl-auth-modal-back:focus-visible,
+.bl-auth-modal-close:focus-visible {
+  outline: 2px solid var(--theme-brand);
+  outline-offset: 3px;
+}
+
+/* =========================================================
+   FORM CONTENT
+   ========================================================= */
+
+.bl-auth-modal-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  padding: 12px 40px 24px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--theme-border-strong) transparent;
+}
+
+.bl-auth-modal-form-inner {
+  width: 100%;
+  max-width: 420px;
+
+  min-width: 0;
+
+  margin: auto;
+}
+
+/* =========================================================
+   EXISTING AUTH FORM COMPATIBILITY
+   Remove the old full-page frame inside the modal.
+   ========================================================= */
+
+.bl-auth-modal-body .bl-auth-main {
+  display: block;
+
+  width: 100%;
+  min-height: 0;
+
+  padding: 0;
+}
+
+.bl-auth-modal-body .bl-auth-grid {
+  display: block;
+
+  width: 100%;
+  max-width: none;
+
+  padding: 0;
+  margin: 0;
+}
+
+/* The new modal already has its own hero panel. */
+
+.bl-auth-modal-body .bl-auth-visual {
+  display: none;
+}
+
+.bl-auth-modal-body .bl-auth-form-area {
+  display: block;
+
+  width: 100%;
+  min-height: 0;
+
+  padding: 0;
+}
+
+.bl-auth-modal-body .bl-auth-form-inner {
+  width: 100%;
+  max-width: none;
+
+  padding: 0;
+  margin: 0;
+}
+
+/* Remove unnecessary full-page heights. */
+
+.bl-auth-modal-body :is(.min-h-screen, .min-h-dvh, .min-h-svh) {
+  min-height: 0;
+}
+
+/* Remove the card-within-a-card appearance. */
+
+.bl-auth-modal-body .bl-form-card {
+  width: 100%;
+  max-width: none;
+
+  padding: 0;
+  margin: 0;
+
+  border: 0;
+  border-radius: 0;
+
+  background: transparent;
+
+  box-shadow: none;
+}
+
+/* Prevent duplicate copyright content. */
+
+.bl-auth-modal-body .bl-auth-copyright {
+  display: none;
+}
+
+/* =========================================================
+   FORM FOOTER
+   ========================================================= */
+
+.bl-auth-modal-footer {
+  flex-shrink: 0;
+
+  padding: 16px 24px;
+
+  color: var(--theme-muted);
+
+  font-size: 11px;
+  text-align: center;
+}
+
+/* =========================================================
+   ANIMATIONS
+   ========================================================= */
+
+@keyframes auth-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auth-backdrop-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 1000px) {
+  .bl-auth-modal {
+    width: calc(100% - 40px);
+    max-height: calc(100dvh - 40px);
+  }
+
+  .bl-auth-modal-panel {
+    min-height: min(580px, calc(100dvh - 42px));
+    max-height: calc(100dvh - 42px);
+  }
+
+  .bl-auth-modal-hero {
+    padding: 28px;
+  }
+
+  .bl-auth-modal-body {
+    padding-inline: 28px;
+  }
+
+  .bl-auth-hero-art svg {
+    max-height: 140px;
+  }
+
+  .bl-auth-modal-hero .bl-auth-hero-title {
+    font-size: 42px;
+  }
+}
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 760px) {
+  .bl-auth-modal {
+    width: min(480px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+
+    border-radius: 20px;
+  }
+
+  .bl-auth-modal-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+
+    min-height: 0;
+    max-height: calc(100dvh - 26px);
+  }
+
+  /* Convert the hero into a compact branded header. */
+
+  .bl-auth-modal-hero {
+    padding: 20px 24px;
+
+    border-right: 0;
+    border-bottom: 1px solid #383838;
+  }
+
+  .bl-auth-hero-content,
+  .bl-auth-hero-footer,
+  .bl-auth-orbit-secondary,
+  .bl-auth-orbit-outline {
+    display: none;
+  }
+
+  .bl-auth-orbit-primary {
+    top: -85px;
+    right: -65px;
+
+    width: 190px;
+    height: 190px;
+
+    border-width: 24px;
+  }
+
+  .bl-auth-modal-brand img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .bl-auth-modal-brand > span {
+    font-size: 26px;
+  }
+
+  .bl-auth-modal-header {
+    padding: 18px 20px 10px;
+  }
+
+  .bl-auth-modal-body {
+    padding: 16px 24px 24px;
+  }
+
+  .bl-auth-modal-footer {
+    padding-block: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .bl-auth-modal-body {
+    padding-inline: 18px;
+  }
+
+  .bl-auth-modal-header {
+    padding-inline: 16px;
+  }
+}
+
+/* =========================================================
+   SHORT DESKTOP VIEWPORTS
+   ========================================================= */
+
+@media (min-width: 761px) and (max-height: 720px) {
+  .bl-auth-modal-hero {
+    padding-block: 24px;
+  }
+
+  .bl-auth-hero-content {
+    gap: 16px;
+    padding-block: 20px;
+  }
+
+  .bl-auth-hero-art svg {
+    max-height: 100px;
+  }
+
+  .bl-auth-modal-hero .bl-auth-hero-title {
+    font-size: 42px;
+  }
+}
+
+@media (min-width: 761px) and (max-height: 540px) {
+  .bl-auth-hero-art,
+  .bl-auth-hero-footer {
+    display: none;
+  }
+
+  .bl-auth-modal-hero {
+    overflow-y: auto;
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-auth-modal[open],
+  .bl-auth-modal::backdrop {
+    animation: none;
+  }
+
+  .bl-auth-modal-back,
+  .bl-auth-modal-back svg,
+  .bl-auth-modal-close {
+    transition: none;
+  }
+
+  .bl-auth-modal-close:hover,
+  .bl-auth-modal-back:hover svg {
+    transform: none;
+  }
+}
+
+/* =========================================================
+   AUTH MODAL — HEIGHT AND OVERFLOW FIX
+   ========================================================= */
+
+.bl-auth-modal {
+  --auth-modal-height: 620px;
+  --auth-viewport-gap: 64px;
+
+  max-height: calc(100dvh - var(--auth-viewport-gap));
+}
+
+/* Give the registration form more vertical space. */
+
+.bl-auth-modal[data-mode="register"] {
+  --auth-modal-height: 740px;
+}
+
+/* Constrain the grid to the available viewport height. */
+
+.bl-auth-modal-panel {
+  height: min(
+    var(--auth-modal-height),
+    calc(100dvh - var(--auth-viewport-gap) - 2px)
+  );
+
+  min-height: 0;
+
+  max-height: calc(100dvh - var(--auth-viewport-gap) - 2px);
+
+  grid-template-rows: minmax(0, 1fr);
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   FORM PANEL
+   ========================================================= */
+
+.bl-auth-modal-form {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+.bl-auth-modal-header,
+.bl-auth-modal-footer {
+  flex-shrink: 0;
+}
+
+/* Only the actual form content should scroll. */
+
+.bl-auth-modal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+
+  min-height: 0;
+  min-width: 0;
+
+  padding: 12px 40px 24px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--theme-border-strong) transparent;
+}
+
+/* Center short forms without clipping taller forms. */
+
+.bl-auth-modal-form-inner {
+  flex: 0 0 auto;
+
+  width: 100%;
+  max-width: 420px;
+
+  min-width: 0;
+
+  margin-block: auto;
+  margin-inline: auto;
+}
+
+/* =========================================================
+   HERO PANEL
+   ========================================================= */
+
+.bl-auth-modal-hero {
+  min-height: 0;
+}
+
+.bl-auth-hero-content {
+  gap: 16px;
+  padding-block: 22px 12px;
+}
+
+.bl-auth-hero-art svg {
+  max-height: 120px;
+}
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 1000px) {
+  .bl-auth-modal {
+    --auth-viewport-gap: 40px;
+  }
+
+  .bl-auth-modal-body {
+    padding-inline: 28px;
+  }
+}
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 760px) {
+  .bl-auth-modal {
+    --auth-viewport-gap: 24px;
+  }
+
+  .bl-auth-modal-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .bl-auth-modal-body {
+    padding: 16px 24px 24px;
+  }
+}
+
+@media (max-width: 380px) {
+  .bl-auth-modal-body {
+    padding-inline: 18px;
+  }
+}
+
+/* =========================================================
+   SHORT VIEWPORTS
+   ========================================================= */
+
+@media (min-width: 761px) and (max-height: 720px) {
+  .bl-auth-hero-content {
+    gap: 12px;
+    padding-block: 16px;
+  }
+
+  .bl-auth-hero-art svg {
+    max-height: 90px;
+  }
+}
+
+@media (min-width: 761px) and (max-height: 620px) {
+  .bl-auth-hero-art,
+  .bl-auth-hero-footer {
+    display: none;
+  }
+}

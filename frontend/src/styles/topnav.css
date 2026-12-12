@@ -1,0 +1,1038 @@
+/* =========================================================
+   BLISSORA — DYNAMIC ISLAND NAVIGATION
+   Light / Dark / Responsive
+   ========================================================= */
+
+.bn-shell {
+  --bn-pink: var(--theme-brand);
+  --bn-pink-hover: var(--theme-brand-hover);
+  --bn-on-pink: var(--theme-on-brand);
+
+  --bn-header-height: 68px;
+  --bn-island-height: 58px;
+  --bn-island-inset: 24px;
+  --bn-island-max: 760px;
+  --bn-island-offset: 8px;
+
+  --bn-island-bg: #111111;
+  --bn-island-border: #303030;
+  --bn-island-shadow: 0 12px 35px rgb(0 0 0 / 16%);
+  --bn-panel-scheme: light;
+
+  --bn-motion: 420ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: sticky;
+  top: 0;
+  z-index: 40;
+
+  width: 100%;
+  height: var(--bn-header-height);
+  flex-shrink: 0;
+
+  font-family: var(--theme-font, Inter, Arial, sans-serif);
+  font-size: 14px;
+  line-height: 1.5;
+
+  pointer-events: none;
+}
+
+/* Dark mode appearance */
+
+html[data-theme="dark"] .bn-shell {
+  --bn-island-bg: #191919;
+  --bn-island-border: #414141;
+  --bn-island-shadow: var(--theme-shadow-floating);
+  --bn-panel-scheme: dark;
+}
+
+/* =========================================================
+   FOUNDATION
+   ========================================================= */
+
+.bn-shell *,
+.bn-shell *::before,
+.bn-shell *::after {
+  box-sizing: border-box;
+}
+
+.bn-shell a {
+  text-decoration: none;
+}
+
+.bn-shell button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.bn-shell button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.bn-shell svg {
+  flex-shrink: 0;
+}
+
+.bn-shell [hidden] {
+  display: none !important;
+}
+
+.bn-shell.bn-shell :is(a, button):focus-visible {
+  outline: 2px solid var(--bn-pink);
+  outline-offset: 4px;
+}
+
+/* =========================================================
+   NORMAL NAVIGATION
+   ========================================================= */
+
+.bn-bar {
+  --bn-fg: var(--theme-text);
+  --bn-muted: var(--theme-muted);
+  --bn-border: var(--theme-border);
+  --bn-hover: var(--theme-secondary);
+  --bn-active-bg: var(--theme-brand-soft);
+  --bn-active-fg: var(--theme-brand-text);
+
+  position: relative;
+
+  width: 100%;
+  max-width: 100%;
+  height: var(--bn-header-height);
+
+  margin-inline: auto;
+
+  background: var(--theme-background);
+  color: var(--bn-fg);
+
+  border: 1px solid transparent;
+  border-bottom-color: var(--bn-border);
+  border-radius: 0;
+
+  transform: translateY(0);
+  box-shadow: none;
+
+  pointer-events: auto;
+
+  transition:
+    width var(--bn-motion),
+    max-width var(--bn-motion),
+    height var(--bn-motion),
+    border-radius var(--bn-motion),
+    transform var(--bn-motion),
+    background-color 300ms ease,
+    border-color 300ms ease,
+    box-shadow 300ms ease,
+    color 300ms ease;
+}
+
+/* =========================================================
+   DYNAMIC ISLAND STATE
+   ========================================================= */
+
+.bn-shell[data-island="true"] .bn-bar {
+  --bn-fg: #ffffff;
+  --bn-muted: #c7c7c7;
+  --bn-border: #414141;
+  --bn-hover: #292929;
+  --bn-active-bg: #38212a;
+  --bn-active-fg: #ff91b0;
+
+  width: calc(100% - var(--bn-island-inset));
+  max-width: var(--bn-island-max);
+  height: var(--bn-island-height);
+
+  transform: translateY(var(--bn-island-offset));
+
+  background: var(--bn-island-bg);
+  color: var(--bn-fg);
+
+  border-color: var(--bn-island-border);
+  border-radius: 9999px;
+
+  box-shadow: var(--bn-island-shadow);
+
+  color-scheme: dark;
+}
+
+/* =========================================================
+   NAVIGATION LAYOUT
+   ========================================================= */
+
+.bn-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  width: 100%;
+  max-width: 1440px;
+  height: 100%;
+
+  margin-inline: auto;
+  padding-inline: 20px;
+
+  gap: 12px;
+
+  transition:
+    padding var(--bn-motion),
+    gap var(--bn-motion);
+}
+
+.bn-shell[data-island="true"] .bn-inner {
+  padding-inline: 15px;
+}
+
+.bn-desktop-nav,
+.bn-desktop-actions {
+  display: none;
+}
+
+/* =========================================================
+   BRAND IDENTITY
+   ========================================================= */
+
+.bn-shell .bn-brand {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 9px;
+  flex-shrink: 0;
+
+  border-radius: 8px;
+  color: var(--bn-fg);
+
+  transition: color 250ms ease;
+}
+
+.bn-brand-mark {
+  display: grid;
+  place-items: center;
+
+  width: 38px;
+  height: 38px;
+
+  flex-shrink: 0;
+
+  background: #ffffff;
+
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.bn-brand-mark img {
+  display: block;
+
+  width: 34px;
+  height: 34px;
+
+  object-fit: contain;
+}
+
+.bn-wordmark {
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1;
+
+  letter-spacing: -0.075em;
+  white-space: nowrap;
+}
+
+.bn-wordmark > span {
+  color: var(--bn-pink);
+}
+
+/* =========================================================
+   PUBLIC NAVIGATION
+   ========================================================= */
+
+.bn-shell .bn-nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 40px;
+  padding: 9px 12px;
+
+  border-radius: 9999px;
+
+  color: var(--bn-muted);
+
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.bn-shell .bn-nav-link:hover {
+  background: var(--bn-hover);
+  color: var(--bn-fg);
+}
+
+.bn-shell .bn-nav-active,
+.bn-shell .bn-nav-active:hover {
+  background: var(--bn-active-bg);
+  color: var(--bn-active-fg);
+}
+
+.bn-mobile-arrow {
+  display: none;
+}
+
+/* =========================================================
+   AUTHENTICATION BUTTONS
+   ========================================================= */
+
+.bn-guest-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+}
+
+.bn-shell .bn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  min-height: 42px;
+  padding: 10px 16px;
+
+  border: 1px solid transparent;
+  border-radius: 9999px;
+
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    transform 200ms ease;
+}
+
+.bn-shell .bn-btn-primary {
+  background: var(--bn-pink);
+  color: var(--bn-on-pink);
+}
+
+.bn-shell .bn-btn-primary:hover {
+  background: var(--bn-pink-hover);
+  transform: translateY(-1px);
+}
+
+.bn-shell .bn-btn-primary:active {
+  transform: translateY(0);
+}
+
+.bn-shell .bn-btn-ghost {
+  background: transparent;
+  color: var(--bn-fg);
+}
+
+.bn-shell .bn-btn-ghost:hover,
+.bn-shell .bn-btn-ghost[aria-current="page"] {
+  background: var(--bn-hover);
+}
+
+/* =========================================================
+   THEME TOGGLE INTEGRATION
+   ========================================================= */
+
+.bn-shell .bl-theme-toggle {
+  width: 42px;
+  height: 42px;
+
+  flex-shrink: 0;
+
+  background: transparent;
+  color: var(--bn-fg);
+
+  border-color: var(--bn-border);
+}
+
+.bn-shell .bl-theme-toggle:hover {
+  background: var(--bn-hover);
+  border-color: var(--bn-pink);
+}
+
+/* =========================================================
+   USER AVATAR
+   ========================================================= */
+
+.bn-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 35px;
+  height: 35px;
+
+  flex-shrink: 0;
+
+  background: var(--bn-active-bg);
+  color: var(--bn-active-fg);
+
+  border-radius: 50%;
+
+  font-size: 12px;
+  font-weight: 800;
+
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.bn-avatar-large {
+  width: 46px;
+  height: 46px;
+
+  font-size: 14px;
+}
+
+.bn-shell[data-island="true"] .bn-account-trigger .bn-avatar,
+.bn-shell[data-island="true"] .bn-mobile-account .bn-avatar {
+  background: var(--bn-pink);
+  color: var(--bn-on-pink);
+}
+
+/* =========================================================
+   ACCOUNT TRIGGER
+   ========================================================= */
+
+.bn-account {
+  position: relative;
+}
+
+.bn-account-trigger {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 8px;
+
+  min-height: 44px;
+  padding: 4px 11px 4px 4px;
+
+  background: transparent;
+  color: var(--bn-fg);
+
+  border: 1px solid var(--bn-border);
+  border-radius: 9999px;
+
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.bn-account-trigger:hover,
+.bn-account-trigger[aria-expanded="true"] {
+  background: var(--bn-hover);
+  border-color: var(--bn-pink);
+}
+
+.bn-account-trigger svg {
+  transition: transform 200ms ease;
+}
+
+.bn-chevron-open {
+  transform: rotate(180deg);
+}
+
+/* =========================================================
+   DROPDOWN PANELS
+
+   Panels follow the selected application theme,
+   regardless of whether the navbar is an island.
+   ========================================================= */
+
+.bn-panel {
+  --bn-fg: var(--theme-text);
+  --bn-muted: var(--theme-muted);
+  --bn-border: var(--theme-border);
+  --bn-hover: var(--theme-secondary);
+  --bn-active-bg: var(--theme-brand-soft);
+  --bn-active-fg: var(--theme-brand-text);
+
+  position: absolute;
+  z-index: 10;
+
+  padding: 10px;
+
+  background: var(--theme-surface);
+  color: var(--bn-fg);
+
+  border: 1px solid var(--bn-border);
+  border-radius: 20px;
+
+  max-height: calc(100vh - 108px);
+  max-height: calc(100dvh - 108px);
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  box-shadow: var(--theme-shadow-floating);
+
+  color-scheme: var(--bn-panel-scheme);
+  pointer-events: auto;
+}
+
+.bn-panel:not([hidden]) {
+  animation: bn-menu-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bn-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bn-account-panel {
+  top: calc(100% + 17px);
+  right: 0;
+
+  width: min(330px, calc(100vw - 32px));
+
+  transform-origin: top right;
+}
+
+/* =========================================================
+   ACCOUNT IDENTITY
+   ========================================================= */
+
+.bn-identity {
+  display: flex;
+  align-items: center;
+
+  gap: 13px;
+  min-width: 0;
+
+  padding: 16px 12px;
+
+  background: var(--theme-secondary);
+  border-radius: 12px;
+}
+
+.bn-identity-copy {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bn-identity-copy strong,
+.bn-identity-copy > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bn-identity-copy strong {
+  color: var(--bn-fg);
+
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.bn-identity-copy > span {
+  color: var(--bn-muted);
+
+  font-size: 12px;
+}
+
+.bn-identity-copy small {
+  color: var(--bn-active-fg);
+
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* =========================================================
+   MENU SECTIONS
+   ========================================================= */
+
+.bn-menu-section {
+  padding-block: 13px 5px;
+}
+
+.bn-menu-section + .bn-menu-section {
+  margin-top: 8px;
+
+  border-top: 1px solid var(--bn-border);
+}
+
+.bn-shell .bn-menu-label {
+  margin: 0 0 8px;
+  padding-inline: 10px;
+
+  color: var(--bn-muted);
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.bn-menu-links {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+}
+
+/* =========================================================
+   ACCOUNT AND WORKSPACE LINKS
+   ========================================================= */
+
+.bn-shell .bn-menu-link {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+  min-height: 44px;
+  padding: 10px 12px;
+
+  color: var(--bn-fg);
+
+  border-radius: 10px;
+
+  font-size: 13px;
+  font-weight: 550;
+
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.bn-menu-link > span {
+  flex: 1;
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+}
+
+.bn-menu-chevron {
+  color: var(--bn-muted);
+}
+
+.bn-shell .bn-menu-link:hover,
+.bn-shell .bn-menu-active {
+  background: var(--bn-active-bg);
+  color: var(--bn-active-fg);
+}
+
+/* =========================================================
+   LOGOUT
+   ========================================================= */
+
+.bn-shell .bn-logout {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+
+  background: transparent;
+  color: var(--theme-danger);
+
+  border: 0;
+  border-radius: 10px;
+
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+
+  transition: background-color 180ms ease;
+}
+
+.bn-shell .bn-logout:hover {
+  background: var(--theme-danger-soft);
+}
+
+/* =========================================================
+   MOBILE NAVIGATION CONTROLS
+   ========================================================= */
+
+.bn-mobile-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.bn-menu-toggle {
+  display: grid;
+  place-items: center;
+
+  width: 44px;
+  height: 44px;
+  padding: 0;
+
+  background: transparent;
+  color: var(--bn-fg);
+
+  border: 1px solid var(--bn-border);
+  border-radius: 50%;
+
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.bn-menu-toggle:hover,
+.bn-menu-toggle[aria-expanded="true"] {
+  background: var(--bn-hover);
+  border-color: var(--bn-pink);
+}
+
+.bn-shell .bn-mobile-signin {
+  display: inline-flex;
+  align-items: center;
+
+  min-height: 44px;
+  padding-inline: 8px;
+
+  color: var(--bn-fg);
+
+  border-radius: 9px;
+
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bn-shell .bn-mobile-signin:hover {
+  background: var(--bn-hover);
+}
+
+.bn-mobile-account {
+  display: grid;
+  place-items: center;
+
+  width: 44px;
+  height: 44px;
+
+  border-radius: 50%;
+}
+
+/* =========================================================
+   MOBILE NAVIGATION PANEL
+   ========================================================= */
+
+.bn-mobile-panel {
+  top: calc(100% + 10px);
+  left: 12px;
+  right: 12px;
+
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 14px;
+
+  transform-origin: top center;
+}
+
+.bn-shell[data-island="true"] .bn-mobile-panel {
+  left: 0;
+  right: 0;
+}
+
+.bn-mobile-links {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+}
+
+.bn-mobile-links .bn-nav-link {
+  justify-content: space-between;
+
+  min-height: 46px;
+  padding: 12px;
+
+  border-radius: 10px;
+
+  font-size: 14px;
+}
+
+.bn-mobile-links .bn-mobile-arrow {
+  display: block;
+}
+
+.bn-mobile-cta {
+  padding-block: 12px;
+}
+
+.bn-mobile-cta:empty {
+  display: none;
+}
+
+.bn-mobile-cta .bn-btn {
+  width: 100%;
+  min-height: 46px;
+
+  white-space: normal;
+}
+
+.bn-mobile-panel .bn-guest-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bn-mobile-panel .bn-btn {
+  white-space: normal;
+}
+
+.bn-mobile-panel .bn-btn-ghost {
+  border-color: var(--bn-border);
+}
+
+.bn-session-message {
+  padding: 12px;
+
+  color: var(--bn-muted);
+
+  font-size: 13px;
+}
+
+/* =========================================================
+   SESSION LOADING
+   ========================================================= */
+
+.bn-loading {
+  display: block;
+
+  width: 36px;
+  height: 36px;
+
+  flex-shrink: 0;
+
+  border: 3px solid var(--bn-border);
+  border-top-color: var(--bn-pink);
+  border-radius: 50%;
+
+  animation: bn-loading-spin 700ms linear infinite;
+}
+
+@keyframes bn-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================================
+   DESKTOP
+   ========================================================= */
+
+@media (min-width: 1100px) {
+  .bn-shell {
+    --bn-header-height: 76px;
+    --bn-island-height: 62px;
+    --bn-island-inset: 40px;
+    --bn-island-max: 1140px;
+    --bn-island-offset: 10px;
+  }
+
+  .bn-inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+
+    gap: 18px;
+    padding-inline: 32px;
+  }
+
+  .bn-shell[data-island="true"] .bn-inner {
+    gap: 14px;
+    padding-inline: 22px;
+  }
+
+  .bn-desktop-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .bn-desktop-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 9px;
+  }
+
+  .bn-mobile-actions,
+  .bn-mobile-panel {
+    display: none;
+  }
+}
+
+/* =========================================================
+   LARGE DESKTOP
+   ========================================================= */
+
+@media (min-width: 1440px) {
+  .bn-inner {
+    padding-inline: 44px;
+  }
+
+  .bn-desktop-nav {
+    gap: 6px;
+  }
+}
+
+/* =========================================================
+   COMPACT DESKTOP
+
+   Additional space for theme and account controls.
+   ========================================================= */
+
+@media (min-width: 1100px) and (max-width: 1250px) {
+  .bn-inner {
+    gap: 12px;
+    padding-inline: 22px;
+  }
+
+  .bn-shell .bn-nav-link {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+
+  .bn-desktop-actions {
+    gap: 7px;
+  }
+
+  .bn-shell .bn-btn {
+    padding-inline: 13px;
+  }
+
+  .bn-wordmark {
+    font-size: 27px;
+  }
+}
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 480px) {
+  .bn-shell {
+    --bn-island-inset: 18px;
+  }
+
+  .bn-inner {
+    gap: 8px;
+    padding-inline: 13px;
+  }
+
+  .bn-shell[data-island="true"] .bn-inner {
+    padding-inline: 11px;
+  }
+
+  .bn-brand {
+    gap: 6px;
+  }
+
+  .bn-wordmark {
+    font-size: 25px;
+  }
+
+  .bn-brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .bn-brand-mark img {
+    width: 30px;
+    height: 30px;
+  }
+
+  .bn-mobile-actions {
+    gap: 4px;
+  }
+
+  .bn-mobile-panel {
+    padding: 12px;
+  }
+}
+
+/* =========================================================
+   SMALL MOBILE DEVICES
+
+   Sign-in and account links remain accessible
+   inside the mobile navigation panel.
+   ========================================================= */
+
+@media (max-width: 400px) {
+  .bn-shell .bn-mobile-signin,
+  .bn-shell .bn-mobile-account {
+    display: none;
+  }
+
+  .bn-mobile-actions {
+    gap: 7px;
+  }
+
+  .bn-wordmark {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 360px) {
+  .bn-shell {
+    --bn-island-inset: 14px;
+  }
+
+  .bn-inner {
+    padding-inline: 10px;
+  }
+
+  .bn-shell[data-island="true"] .bn-inner {
+    padding-inline: 9px;
+  }
+
+  .bn-wordmark {
+    font-size: 23px;
+  }
+
+  .bn-mobile-panel .bn-guest-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* =========================================================
+   ACCESSIBILITY — REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .bn-shell *,
+  .bn-shell *::before,
+  .bn-shell *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .bn-shell .bn-btn-primary:hover {
+    transform: none;
+  }
+}

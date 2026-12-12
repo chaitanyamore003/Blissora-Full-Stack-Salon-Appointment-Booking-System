@@ -1,0 +1,307 @@
+/* =========================================================
+   BLISSORA — GLOBAL THEME SYSTEM
+   ========================================================= */
+
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --theme-brand: #ff0049;
+  --theme-brand-hover: #ed0044;
+  --theme-brand-text: #ba0036;
+  --theme-brand-soft: #fff0f4;
+  --theme-on-brand: #000000;
+
+  /* Backgrounds */
+  --theme-background: #ffffff;
+  --theme-surface: #ffffff;
+  --theme-secondary: #f5f5f5;
+  --theme-elevated: #ffffff;
+
+  /* Typography */
+  --theme-text: #111111;
+  --theme-muted: #656565;
+  --theme-placeholder: #777777;
+
+  /* Borders */
+  --theme-border: #e5e5e5;
+  --theme-border-strong: #d4d4d4;
+
+  /* Status colours */
+  --theme-success: #237a57;
+  --theme-success-soft: #eaf6ef;
+
+  --theme-warning: #925b16;
+  --theme-warning-soft: #fff5e4;
+
+  --theme-danger: #b42318;
+  --theme-danger-soft: #fef0ef;
+
+  /* Shadows */
+  --theme-shadow: 0 8px 24px rgb(0 0 0 / 6%);
+  --theme-shadow-floating: 0 16px 48px rgb(0 0 0 / 12%);
+
+  --theme-font: Inter, Arial, sans-serif;
+}
+
+/* =========================================================
+   DARK MODE
+   ========================================================= */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Brand stays consistent */
+  --theme-brand: #ff0049;
+  --theme-brand-hover: #ff2865;
+  --theme-brand-text: #ff8eae;
+  --theme-brand-soft: #38212a;
+
+  /* Backgrounds */
+  --theme-background: #101010;
+  --theme-surface: #191919;
+  --theme-secondary: #222222;
+  --theme-elevated: #262626;
+
+  /* Typography */
+  --theme-text: #f5f5f5;
+  --theme-muted: #b0b0b0;
+  --theme-placeholder: #969696;
+
+  /* Borders */
+  --theme-border: #333333;
+  --theme-border-strong: #484848;
+
+  /* Status colours */
+  --theme-success: #70d7a7;
+  --theme-success-soft: #18382b;
+
+  --theme-warning: #f2c078;
+  --theme-warning-soft: #382c1b;
+
+  --theme-danger: #ff9292;
+  --theme-danger-soft: #402323;
+
+  /* Shadows */
+  --theme-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  --theme-shadow-floating: 0 16px 48px rgb(0 0 0 / 45%);
+}
+
+/* =========================================================
+   DOCUMENT FOUNDATION
+   ========================================================= */
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--theme-background);
+  color: var(--theme-text);
+  font-family: var(--theme-font);
+}
+
+::selection {
+  background: var(--theme-brand);
+  color: var(--theme-on-brand);
+}
+
+/* =========================================================
+   THEME TOGGLE
+   ========================================================= */
+
+.bl-theme-toggle {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+
+  padding: 0;
+
+  background: transparent;
+  color: var(--bn-fg, var(--theme-text));
+
+  border: 1px solid var(--bn-border, var(--theme-border));
+  border-radius: 50%;
+
+  cursor: pointer;
+
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.bl-theme-toggle:hover {
+  background: var(--bn-hover, var(--theme-secondary));
+  border-color: var(--theme-brand);
+}
+
+.bl-theme-toggle:focus-visible {
+  outline: 2px solid var(--theme-brand);
+  outline-offset: 4px;
+}
+
+.bl-theme-toggle-icons {
+  position: relative;
+  display: block;
+
+  width: 22px;
+  height: 22px;
+}
+
+.bl-theme-sun,
+.bl-theme-moon {
+  position: absolute;
+  inset: 0;
+
+  display: grid;
+  place-items: center;
+
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+}
+
+.bl-theme-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+
+.bl-theme-moon {
+  opacity: 1;
+  transform: rotate(0) scale(1);
+}
+
+.bl-theme-toggle-icons[data-dark="true"] .bl-theme-sun {
+  opacity: 1;
+  transform: rotate(0) scale(1);
+}
+
+.bl-theme-toggle-icons[data-dark="true"] .bl-theme-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.4);
+}
+
+/* =========================================================
+   DARK MODE — NAVIGATION
+   ========================================================= */
+
+html[data-theme="dark"] .bn-shell .bn-bar {
+  --bn-fg: var(--theme-text);
+  --bn-muted: var(--theme-muted);
+  --bn-border: var(--theme-border);
+  --bn-hover: var(--theme-secondary);
+  --bn-active-bg: var(--theme-brand-soft);
+  --bn-active-fg: var(--theme-brand-text);
+
+  background: var(--theme-background);
+  border-bottom-color: var(--theme-border);
+}
+
+html[data-theme="dark"] .bn-shell[data-island="true"] .bn-bar {
+  background: var(--theme-surface);
+  border-color: var(--theme-border-strong);
+  box-shadow: var(--theme-shadow-floating);
+}
+
+html[data-theme="dark"] .bn-shell .bn-panel {
+  --bn-fg: var(--theme-text);
+  --bn-muted: var(--theme-muted);
+  --bn-border: var(--theme-border);
+  --bn-hover: var(--theme-secondary);
+  --bn-active-bg: var(--theme-brand-soft);
+  --bn-active-fg: var(--theme-brand-text);
+
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  border-color: var(--theme-border);
+  box-shadow: var(--theme-shadow-floating);
+}
+
+html[data-theme="dark"] .bn-shell .bn-identity {
+  background: var(--theme-secondary);
+}
+
+html[data-theme="dark"] .bn-shell .bn-identity-copy > span,
+html[data-theme="dark"] .bn-shell .bn-menu-label,
+html[data-theme="dark"] .bn-shell .bn-session-message {
+  color: var(--theme-muted);
+}
+
+html[data-theme="dark"] .bn-shell .bn-identity-copy small {
+  color: var(--theme-brand-text);
+}
+
+html[data-theme="dark"] .bn-shell .bn-avatar {
+  background: var(--theme-brand-soft);
+  color: var(--theme-brand-text);
+}
+
+html[data-theme="dark"] .bn-shell .bn-menu-section {
+  border-color: var(--theme-border);
+}
+
+html[data-theme="dark"] .bn-shell .bn-menu-link {
+  color: var(--theme-text);
+}
+
+html[data-theme="dark"] .bn-shell .bn-menu-link:hover,
+html[data-theme="dark"] .bn-shell .bn-menu-active {
+  color: var(--theme-brand-text);
+  background: var(--theme-brand-soft);
+}
+
+html[data-theme="dark"] .bn-shell .bn-logout {
+  color: var(--theme-danger);
+}
+
+html[data-theme="dark"] .bn-shell .bn-logout:hover {
+  background: var(--theme-danger-soft);
+}
+
+html[data-theme="dark"] .bn-mobile-panel .bn-btn-ghost {
+  border-color: var(--theme-border);
+}
+
+/* Keep compact navigation usable on very small screens. */
+@media (max-width: 360px) {
+  .bn-shell .bn-mobile-signin,
+  .bn-shell .bn-mobile-account {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-theme-toggle,
+  .bl-theme-sun,
+  .bl-theme-moon {
+    transition: none !important;
+  }
+}
+
+/* =========================================================
+   SHARED INPUT — BROWSER AUTOFILL
+   ========================================================= */
+
+.bl-input-control:-webkit-autofill,
+.bl-input-control:-webkit-autofill:hover,
+.bl-input-control:-webkit-autofill:focus,
+.bl-input-control:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--theme-text);
+
+  -webkit-box-shadow: 0 0 0 1000px var(--theme-background) inset;
+
+  caret-color: var(--theme-brand);
+}
+
+.bl-input-control::placeholder {
+  color: var(--theme-placeholder);
+  opacity: 1;
+}
