@@ -5,6 +5,8 @@ import { getServiceById } from "../../api/service.api";
 import { getStaff, getStaffServices } from "../../api/staff.api";
 import { getErrorInfo } from "../../api/client.api";
 
+import { getServiceArtwork } from "../../utils/serviceImages";
+
 import BrandIcon from "../../components/brand/BrandIcon";
 import StaffCard from "../../components/staff/StaffCard";
 
@@ -28,6 +30,10 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
+// ============================================================
+// SERVICE IMAGE HELPERS
+// ============================================================
+
 function getFallbackImage(category) {
   const value = String(category || "")
     .trim()
@@ -46,6 +52,89 @@ function getFallbackImage(category) {
 
   return asset("hero.svg");
 }
+
+function ServiceImage({ service }) {
+  const fallbackImage = getFallbackImage(service.category);
+
+  const localArtwork = getServiceArtwork(service);
+
+  const remoteImage =
+    typeof service.imageUrl === "string" ? service.imageUrl.trim() : "";
+
+  const imageSrc = remoteImage || localArtwork || fallbackImage;
+
+  function handleImageError(event) {
+    const image = event.currentTarget;
+    const currentSrc = image.getAttribute("src");
+
+    // If the backend image fails, try local service artwork.
+    if (
+      !image.dataset.triedLocal &&
+      localArtwork &&
+      currentSrc !== localArtwork
+    ) {
+      image.dataset.triedLocal = "true";
+      image.src = localArtwork;
+      return;
+    }
+
+    // Fall back to the existing category illustration.
+    if (!image.dataset.triedCategory && currentSrc !== fallbackImage) {
+      image.dataset.triedCategory = "true";
+      image.src = fallbackImage;
+      return;
+    }
+
+    // Prevent repeated requests if every image is unavailable.
+    image.style.display = "none";
+  }
+
+  return (
+    <div
+      className="
+        relative aspect-[5/4] overflow-hidden
+        rounded-panel border border-line
+        bg-brand-soft shadow-card
+      "
+    >
+      <img
+        key={`${service.id}-${imageSrc}`}
+        src={imageSrc}
+        alt={`${service.name} salon treatment illustration`}
+        width={720}
+        height={576}
+        fetchPriority="high"
+        decoding="async"
+        onError={handleImageError}
+        className="
+          block h-full w-full object-cover
+          transition-transform duration-500
+          motion-reduce:transform-none
+        "
+      />
+
+      {service.category && (
+        <span
+          className="
+            absolute left-4 top-4
+            max-w-[calc(100%-32px)]
+            truncate rounded-full
+            border border-line bg-surface/95
+            px-4 py-2 text-xs
+            font-semibold text-ink shadow-soft
+            backdrop-blur-sm
+          "
+        >
+          {service.category}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// FORMATTING
+// ============================================================
 
 function formatPrice(value) {
   const price = Number(value);
@@ -73,9 +162,10 @@ function formatDuration(value) {
   return remaining ? `${hours} hr ${remaining} min` : `${hours} hr`;
 }
 
-// Preserve existing service-assignment checks.
-// Staff lists may be paginated, so do not claim these are all staff
-// if the API reports more than the returned records.
+// ============================================================
+// ELIGIBLE PROFESSIONALS API HELPER
+// ============================================================
+
 async function getEligibleProfessionals(serviceId, signal) {
   const response = await getStaff({ signal });
 
@@ -114,7 +204,12 @@ async function getEligibleProfessionals(serviceId, signal) {
         (service) => String(service.id) === String(serviceId),
       );
 
-      return eligible ? { ...member, services: activeServices } : null;
+      return eligible
+        ? {
+            ...member,
+            services: activeServices,
+          }
+        : null;
     }),
   );
 
@@ -129,6 +224,10 @@ async function getEligibleProfessionals(serviceId, signal) {
   };
 }
 
+// ============================================================
+// SERVICE DETAILS SKELETON
+// ============================================================
+
 function ServiceSkeleton() {
   return (
     <div
@@ -140,7 +239,11 @@ function ServiceSkeleton() {
         motion-reduce:animate-none
       "
     >
-      <div className="aspect-[5/4] rounded-panel bg-secondary" />
+      <div
+        className="
+          aspect-[5/4] rounded-panel bg-secondary
+        "
+      />
 
       <div
         className="
@@ -157,7 +260,12 @@ function ServiceSkeleton() {
           <div className="h-4 w-2/3 rounded bg-secondary" />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 border-t border-line pt-6">
+        <div
+          className="
+            grid grid-cols-2 gap-3
+            border-t border-line pt-6
+          "
+        >
           <div className="h-24 rounded-xl bg-secondary" />
           <div className="h-24 rounded-xl bg-secondary" />
         </div>
@@ -167,6 +275,10 @@ function ServiceSkeleton() {
     </div>
   );
 }
+
+// ============================================================
+// PROFESSIONALS SKELETON
+// ============================================================
 
 function ProfessionalsSkeleton() {
   return (
@@ -185,8 +297,18 @@ function ProfessionalsSkeleton() {
             motion-reduce:animate-none
           "
         >
-          <div className="flex items-center gap-4 border-b border-line p-6">
-            <div className="h-[72px] w-[72px] shrink-0 rounded-2xl bg-brand-soft" />
+          <div
+            className="
+              flex items-center gap-4
+              border-b border-line p-6
+            "
+          >
+            <div
+              className="
+                h-[72px] w-[72px] shrink-0
+                rounded-2xl bg-brand-soft
+              "
+            />
 
             <div className="flex flex-1 flex-col gap-3">
               <div className="h-5 w-3/4 rounded bg-line" />
@@ -206,9 +328,11 @@ function ProfessionalsSkeleton() {
   );
 }
 
-function ServiceDetails({ service }) {
-  const fallbackImage = getFallbackImage(service.category);
+// ============================================================
+// SERVICE DETAILS
+// ============================================================
 
+function ServiceDetails({ service }) {
   const bookingUrl = `/booking?${new URLSearchParams({
     serviceId: String(service.id),
   }).toString()}`;
@@ -223,48 +347,14 @@ function ServiceDetails({ service }) {
   }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
-      {/* Treatment image */}
-      <div
-        className="
-          relative aspect-[5/4] overflow-hidden
-          rounded-panel border border-line
-          bg-secondary shadow-card
-        "
-      >
-        <img
-          key={`${service.id}-${service.imageUrl || ""}`}
-          src={service.imageUrl || fallbackImage}
-          alt=""
-          width={720}
-          height={576}
-          fetchPriority="high"
-          className="h-full w-full object-cover"
-          onError={(event) => {
-            const image = event.currentTarget;
-
-            if (image.getAttribute("src") !== fallbackImage) {
-              image.src = fallbackImage;
-            }
-          }}
-        />
-
-        {service.category && (
-          <span
-            className="
-              absolute left-4 top-4
-              max-w-[calc(100%-32px)]
-              truncate rounded-full
-              border border-line bg-surface/95
-              px-4 py-2 text-xs
-              font-semibold text-ink shadow-soft
-              backdrop-blur-sm
-            "
-          >
-            {service.category}
-          </span>
-        )}
-      </div>
+    <div
+      className="
+        grid items-start gap-6
+        lg:grid-cols-2 lg:gap-8
+      "
+    >
+      {/* Service-specific illustration */}
+      <ServiceImage service={service} />
 
       {/* Treatment information */}
       <article
@@ -315,14 +405,25 @@ function ServiceDetails({ service }) {
         </div>
 
         {/* Price and duration */}
-        <dl className="grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
+        <dl
+          className="
+            grid gap-3 border-t border-line
+            pt-6 sm:grid-cols-2
+          "
+        >
+          {/* Price */}
           <div
             className="
               flex flex-col gap-3 rounded-card
               border border-line bg-canvas p-4
             "
           >
-            <dt className="flex items-center gap-2 text-xs font-medium text-muted">
+            <dt
+              className="
+                flex items-center gap-2
+                text-xs font-medium text-muted
+              "
+            >
               <span
                 className="
                   flex h-9 w-9 items-center justify-center
@@ -348,13 +449,19 @@ function ServiceDetails({ service }) {
             <dd className="text-xs text-muted">Per session</dd>
           </div>
 
+          {/* Duration */}
           <div
             className="
               flex flex-col gap-3 rounded-card
               border border-line bg-canvas p-4
             "
           >
-            <dt className="flex items-center gap-2 text-xs font-medium text-muted">
+            <dt
+              className="
+                flex items-center gap-2
+                text-xs font-medium text-muted
+              "
+            >
               <span
                 className="
                   flex h-9 w-9 items-center justify-center
@@ -391,11 +498,17 @@ function ServiceDetails({ service }) {
           <BrandIcon
             name="info"
             size={19}
-            className="mt-0.5 shrink-0 text-brand-text"
+            className="
+              mt-0.5 shrink-0 text-brand-text
+            "
           />
 
           <div className="flex min-w-0 flex-col gap-1.5">
-            <p className="text-xs font-bold text-brand-text">
+            <p
+              className="
+                text-xs font-bold text-brand-text
+              "
+            >
               Make time for yourself
             </p>
 
@@ -456,7 +569,12 @@ function ServiceDetails({ service }) {
           </button>
         </div>
 
-        <p className="text-center text-xs leading-5 text-muted">
+        <p
+          className="
+            text-center text-xs
+            leading-5 text-muted
+          "
+        >
           Booking payments use Razorpay Test Mode. No real money is charged.
         </p>
       </article>
@@ -464,12 +582,18 @@ function ServiceDetails({ service }) {
   );
 }
 
+// ============================================================
+// ELIGIBLE PROFESSIONALS
+// ============================================================
+
 function EligibleProfessionals({ serviceId }) {
   const [result, setResult] = useState(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   const loading = result?.attempt !== loadAttempt;
+
   const professionals = loading ? [] : result.staff || [];
+
   const error = loading ? null : result.error;
 
   useEffect(() => {
@@ -542,7 +666,12 @@ function EligibleProfessionals({ serviceId }) {
             <span className="text-brand">.</span>
           </h2>
 
-          <p className="max-w-xl text-sm leading-7 text-muted">
+          <p
+            className="
+              max-w-xl text-sm
+              leading-7 text-muted
+            "
+          >
             Get to know the salon professionals who offer this treatment.
           </p>
         </div>
@@ -566,7 +695,11 @@ function EligibleProfessionals({ serviceId }) {
       </header>
 
       {!loading && !error && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div
+          className="
+            flex flex-wrap items-center gap-3
+          "
+        >
           <span
             className="
               inline-flex items-center gap-2
@@ -618,6 +751,10 @@ function EligibleProfessionals({ serviceId }) {
     </section>
   );
 }
+
+// ============================================================
+// SERVICE DETAILS PAGE
+// ============================================================
 
 export default function ServiceDetailsPage() {
   const { id } = useParams();
@@ -689,7 +826,13 @@ export default function ServiceDetailsPage() {
           items-center gap-2 text-xs text-muted
         "
       >
-        <Link to="/" className={`${FOCUS} rounded-md hover:text-brand-text`}>
+        <Link
+          to="/"
+          className={`
+            ${FOCUS}
+            rounded-md hover:text-brand-text
+          `}
+        >
           Home
         </Link>
 
@@ -697,7 +840,10 @@ export default function ServiceDetailsPage() {
 
         <Link
           to="/services"
-          className={`${FOCUS} rounded-md hover:text-brand-text`}
+          className={`
+            ${FOCUS}
+            rounded-md hover:text-brand-text
+          `}
         >
           Treatments
         </Link>
@@ -706,12 +852,16 @@ export default function ServiceDetailsPage() {
 
         <span
           aria-current="page"
-          className="min-w-0 break-words font-semibold text-ink"
+          className="
+            min-w-0 break-words
+            font-semibold text-ink
+          "
         >
           {service?.name || "Treatment details"}
         </span>
       </nav>
 
+      {/* Back to treatments */}
       <Link
         to="/services"
         className={`
@@ -729,6 +879,7 @@ export default function ServiceDetailsPage() {
         All treatments
       </Link>
 
+      {/* Main content */}
       {loading ? (
         <ServiceSkeleton />
       ) : error?.status === 404 ? (

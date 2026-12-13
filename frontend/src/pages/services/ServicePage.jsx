@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { getServices, getServiceCategories } from "../../api/service.api";
+
 import { getErrorInfo } from "../../api/client.api";
+import { getServiceArtwork } from "../../utils/serviceImages";
 
 import BrandIcon from "../../components/brand/BrandIcon";
 import Button from "../../components/shared/Button";
@@ -44,24 +46,9 @@ function parseInteger(value) {
   return Number.isSafeInteger(number) && number >= 0 ? number : null;
 }
 
-function RefreshIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="17"
-      height="17"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M20 11a8 8 0 1 0-2 6" />
-      <path d="M20 4v7h-7" />
-    </svg>
-  );
-}
+// ============================================================
+// PAGE HEADER
+// ============================================================
 
 function PageHeader() {
   return (
@@ -120,6 +107,10 @@ function PageHeader() {
   );
 }
 
+// ============================================================
+// CATALOG FILTERS
+// ============================================================
+
 function CatalogFilters({
   category,
   categories,
@@ -153,7 +144,12 @@ function CatalogFilters({
           </span>
 
           <div className="flex flex-col gap-1">
-            <h2 className="font-display !text-lg !font-extrabold !text-ink">
+            <h2
+              className="
+                font-display !text-lg
+                !font-extrabold !text-ink
+              "
+            >
               Find your treatment
             </h2>
 
@@ -171,7 +167,12 @@ function CatalogFilters({
         )}
       </div>
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_240px]">
+      <div
+        className="
+          grid min-w-0 gap-6
+          xl:grid-cols-[minmax(0,1fr)_240px]
+        "
+      >
         <div className="min-w-0">
           <p className="mb-3 text-xs font-semibold text-ink">
             Treatment category
@@ -193,23 +194,30 @@ function CatalogFilters({
                   onClick={() => onChange({ category: name })}
                   className={`
                     ${FOCUS}
-                    inline-flex min-h-[40px] items-center
-                    justify-center gap-1.5 rounded-full
-                    border px-4 py-2 text-xs font-semibold
+                    inline-flex min-h-[40px]
+                    items-center justify-center gap-1.5
+                    rounded-full border px-4 py-2
+                    text-xs font-semibold
                     transition-colors duration-200
                     motion-reduce:transition-none
+
                     ${
                       active
-                        ? "border-brand bg-brand text-brand-on"
+                        ? `
+                          border-brand bg-brand
+                          text-brand-on
+                        `
                         : `
                           border-line bg-surface text-muted
-                          hover:border-brand hover:bg-brand-soft
+                          hover:border-brand
+                          hover:bg-brand-soft
                           hover:text-brand-text
                         `
                     }
                   `}
                 >
                   {active && <BrandIcon name="check" size={14} />}
+
                   {name || "All treatments"}
                 </button>
               );
@@ -222,7 +230,8 @@ function CatalogFilters({
                   aria-hidden="true"
                   className="
                     h-10 w-24 animate-pulse rounded-full
-                    bg-secondary motion-reduce:animate-none
+                    bg-secondary
+                    motion-reduce:animate-none
                   "
                 />
               ))}
@@ -239,8 +248,8 @@ function CatalogFilters({
                 onClick={onRetry}
                 className={`
                   ${FOCUS}
-                  rounded-md text-xs font-semibold text-brand-text
-                  hover:underline
+                  rounded-md text-xs font-semibold
+                  text-brand-text hover:underline
                 `}
               >
                 Try again
@@ -283,8 +292,9 @@ function CatalogFilters({
               name="down"
               size={17}
               className="
-                pointer-events-none absolute right-4
-                top-1/2 -translate-y-1/2 text-muted
+                pointer-events-none absolute
+                right-4 top-1/2 -translate-y-1/2
+                text-muted
               "
             />
           </div>
@@ -293,6 +303,10 @@ function CatalogFilters({
     </section>
   );
 }
+
+// ============================================================
+// PAGINATION
+// ============================================================
 
 function CatalogPagination({ pagination, onPageChange }) {
   if (!pagination || pagination.totalPages <= 1) {
@@ -303,8 +317,10 @@ function CatalogPagination({ pagination, onPageChange }) {
     <nav
       aria-label="Treatment pagination"
       className="
-        mt-9 flex flex-wrap items-center justify-between
-        gap-3 rounded-panel border border-line
+        mt-9 flex flex-wrap
+        items-center justify-between
+        gap-3 rounded-panel
+        border border-line
         bg-surface p-4 shadow-card sm:px-5
       "
     >
@@ -336,6 +352,31 @@ function CatalogPagination({ pagination, onPageChange }) {
   );
 }
 
+// ============================================================
+// SERVICE IMAGE HELPER
+// ============================================================
+
+// Prefer an image explicitly provided by the backend.
+// If imageUrl is null or empty, use the matching local artwork.
+//
+// ImageService.js maps the fixed database IDs (90001–90012)
+// to files stored in /public/blissora/services/.
+
+function withServiceImage(service) {
+  return {
+    ...service,
+
+    imageUrl:
+      (typeof service.imageUrl === "string" && service.imageUrl.trim()) ||
+      getServiceArtwork(service) ||
+      null,
+  };
+}
+
+// ============================================================
+// SERVICE PAGE
+// ============================================================
+
 export default function ServicePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -346,6 +387,7 @@ export default function ServicePage() {
   const resultsRef = useRef(null);
 
   const category = searchParams.get("category") || "";
+
   const requestedSort = searchParams.get("sort");
 
   const sort = SORT_OPTIONS.some((option) => option.value === requestedSort)
@@ -363,6 +405,7 @@ export default function ServicePage() {
 
   const loading = !currentResult;
   const error = currentResult?.error;
+
   const services = currentResult?.services || [];
   const pagination = currentResult?.pagination;
 
@@ -374,6 +417,10 @@ export default function ServicePage() {
   ].sort((a, b) => a.localeCompare(b));
 
   const hasFilters = Boolean(category || sort !== "name");
+
+  // ==========================================================
+  // FETCH CATEGORIES
+  // ==========================================================
 
   useEffect(() => {
     const controller = new AbortController();
@@ -394,6 +441,7 @@ export default function ServicePage() {
 
         setCategoryResult({
           attempt: loadAttempt,
+
           categories: names.filter(
             (name) => typeof name === "string" && name.trim(),
           ),
@@ -414,6 +462,10 @@ export default function ServicePage() {
     return () => controller.abort();
   }, [loadAttempt]);
 
+  // ==========================================================
+  // FETCH SERVICES
+  // ==========================================================
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -426,7 +478,9 @@ export default function ServicePage() {
             page,
             limit: PAGE_SIZE,
           },
-          { signal: controller.signal },
+          {
+            signal: controller.signal,
+          },
         );
 
         if (controller.signal.aborted) return;
@@ -439,13 +493,22 @@ export default function ServicePage() {
           );
         }
 
+        // Apply local artwork to each service here.
+        // No extra image API requests are required.
+        const servicesWithImages = data.services.map(withServiceImage);
+
         setResult({
           key: requestKey,
-          services: data.services,
+
+          services: servicesWithImages,
+
           pagination: {
             totalPages,
+
             total: parseInteger(data.pagination.total),
+
             page: parseInteger(data.pagination.page) || page,
+
             limit: parseInteger(data.pagination.limit) || PAGE_SIZE,
           },
         });
@@ -454,6 +517,7 @@ export default function ServicePage() {
 
         setResult({
           key: requestKey,
+
           error:
             getErrorInfo(error).message ||
             "Unable to load treatments. Please try again.",
@@ -466,6 +530,10 @@ export default function ServicePage() {
     return () => controller.abort();
   }, [category, sort, page, requestKey]);
 
+  // ==========================================================
+  // FILTER HANDLERS
+  // ==========================================================
+
   function updateFilters({
     category: nextCategory = category,
     sort: nextSort = sort,
@@ -473,9 +541,17 @@ export default function ServicePage() {
   } = {}) {
     const params = new URLSearchParams();
 
-    if (nextCategory) params.set("category", nextCategory);
-    if (nextSort !== "name") params.set("sort", nextSort);
-    if (nextPage > 1) params.set("page", String(nextPage));
+    if (nextCategory) {
+      params.set("category", nextCategory);
+    }
+
+    if (nextSort !== "name") {
+      params.set("sort", nextSort);
+    }
+
+    if (nextPage > 1) {
+      params.set("page", String(nextPage));
+    }
 
     setSearchParams(params);
   }
@@ -493,7 +569,9 @@ export default function ServicePage() {
       return;
     }
 
-    updateFilters({ page: nextPage });
+    updateFilters({
+      page: nextPage,
+    });
 
     resultsRef.current?.scrollIntoView({
       behavior: "auto",
@@ -505,6 +583,10 @@ export default function ServicePage() {
     setLoadAttempt((attempt) => attempt + 1);
   }
 
+  // ==========================================================
+  // PAGE UI
+  // ==========================================================
+
   return (
     <section
       aria-labelledby="services-title"
@@ -513,11 +595,21 @@ export default function ServicePage() {
         pb-14 pt-7 sm:pb-20 sm:pt-10
       "
     >
+      {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
-        className="mb-7 flex items-center gap-2 text-xs text-muted"
+        className="
+          mb-7 flex items-center gap-2
+          text-xs text-muted
+        "
       >
-        <Link to="/" className={`${FOCUS} rounded-md hover:text-brand-text`}>
+        <Link
+          to="/"
+          className={`
+            ${FOCUS}
+            rounded-md hover:text-brand-text
+          `}
+        >
           Home
         </Link>
 
@@ -528,8 +620,10 @@ export default function ServicePage() {
         </span>
       </nav>
 
+      {/* Page header */}
       <PageHeader />
 
+      {/* Filters */}
       <CatalogFilters
         category={category}
         categories={categoryNames}
@@ -542,11 +636,13 @@ export default function ServicePage() {
         onRetry={retry}
       />
 
+      {/* Service results */}
       <div ref={resultsRef} className="scroll-mt-28" aria-busy={loading}>
+        {/* Results heading */}
         <div
           className="
-            mb-5 flex flex-wrap items-center
-            justify-between gap-3
+            mb-5 flex flex-wrap
+            items-center justify-between gap-3
           "
         >
           <div className="flex items-center gap-2">
@@ -580,6 +676,7 @@ export default function ServicePage() {
           )}
         </div>
 
+        {/* Services grid */}
         {loading ? (
           <TreatmentSkeleton />
         ) : error ? (
@@ -614,10 +711,12 @@ export default function ServicePage() {
         )}
       </div>
 
+      {/* Pagination */}
       {!loading && !error && (
         <CatalogPagination pagination={pagination} onPageChange={changePage} />
       )}
 
+      {/* Test-mode disclosure */}
       <aside
         className="
           mt-10 flex items-start gap-3
@@ -628,7 +727,10 @@ export default function ServicePage() {
         <BrandIcon
           name="shield"
           size={20}
-          className="mt-0.5 shrink-0 text-brand-text"
+          className="
+            mt-0.5 shrink-0
+            text-brand-text
+          "
         />
 
         <p className="text-xs leading-6 text-muted">

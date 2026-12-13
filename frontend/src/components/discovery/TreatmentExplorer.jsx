@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { getServices, getServiceCategories } from "../../api/service.api";
-
 import { getErrorInfo } from "../../api/client.api";
+
 import BrandIcon from "../brand/BrandIcon";
+import { getServiceArtwork } from "../../utils/serviceImages";
 import { categories } from "./catalog";
 
 const asset = (file) => `${import.meta.env.BASE_URL || "/"}blissora/${file}`;
@@ -29,7 +30,7 @@ const FIELD_CLASSES = `
 
 const PRIMARY_BUTTON = `
   bl-btn bl-btn-primary
-  !rounded-xl !bg-brand !font-semibold !text-white
+  !rounded-xl !bg-brand !font-semibold !text-brand-on
   hover:!bg-brand-hover
   motion-reduce:transition-none
 `;
@@ -41,13 +42,16 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
+// ============================================================
+// HELPERS
+// ============================================================
+
 function normalize(value) {
   return String(value ?? "")
     .trim()
     .toLowerCase();
 }
 
-// Static catalog is used only for presentation metadata.
 function getCategoryMetadata(category) {
   const value = normalize(category);
 
@@ -69,7 +73,9 @@ function getFallbackImage(category) {
 }
 
 function formatDuration(minutes) {
-  if (!Number.isFinite(minutes)) return "Duration unavailable";
+  if (!Number.isFinite(minutes)) {
+    return "Duration unavailable";
+  }
 
   const hours = Math.floor(minutes / 60);
   const remaining = minutes % 60;
@@ -79,10 +85,13 @@ function formatDuration(minutes) {
   return remaining ? `${hours} hr ${remaining} min` : `${hours} hr`;
 }
 
-// Fetch every public service page so local search covers the full catalog.
+// Fetch all pages so local searching covers the complete catalog.
 async function loadServiceCatalog(signal) {
   const firstPage = await getServices(
-    { page: 1, limit: PAGE_SIZE },
+    {
+      page: 1,
+      limit: PAGE_SIZE,
+    },
     { signal },
   );
 
@@ -113,9 +122,9 @@ async function loadServiceCatalog(signal) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Category dropdown
-// ---------------------------------------------------------------------------
+// ============================================================
+// CATEGORY DROPDOWN
+// ============================================================
 
 function CategoryDropdown({ options, value, onChange, disabled }) {
   const [open, setOpen] = useState(false);
@@ -167,7 +176,9 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
       }
     }
 
-    listboxRef.current?.focus({ preventScroll: true });
+    listboxRef.current?.focus({
+      preventScroll: true,
+    });
 
     document.addEventListener("pointerdown", handleOutside);
 
@@ -179,20 +190,22 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
   useEffect(() => {
     if (!open) return;
 
-    document
-      .getElementById(`${dropdownId}-${activeIndex}`)
-      ?.scrollIntoView({ block: "nearest" });
+    document.getElementById(`${dropdownId}-${activeIndex}`)?.scrollIntoView({
+      block: "nearest",
+    });
   }, [activeIndex, dropdownId, open]);
 
   function handleListKeyDown(event) {
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
+
         setActiveIndex((index) => (index + 1) % options.length);
         break;
 
       case "ArrowUp":
         event.preventDefault();
+
         setActiveIndex(
           (index) => (index - 1 + options.length) % options.length,
         );
@@ -234,6 +247,7 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
         }
       }}
     >
+      {/* Dropdown trigger */}
       <button
         ref={triggerRef}
         type="button"
@@ -281,6 +295,7 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
         />
       </button>
 
+      {/* Dropdown menu */}
       <div
         hidden={!open}
         className="
@@ -292,8 +307,9 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
         <p
           aria-hidden="true"
           className="
-            px-3 pb-2 pt-2 text-[10px] font-semibold
-            uppercase tracking-eyebrow text-muted
+            px-3 pb-2 pt-2 text-[10px]
+            font-semibold uppercase
+            tracking-eyebrow text-muted
           "
         >
           Choose a category
@@ -308,12 +324,14 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
           tabIndex={-1}
           onKeyDown={handleListKeyDown}
           className="
-            max-h-72 space-y-1 overflow-y-auto
-            rounded-xl p-1 outline-none
+            max-h-72 space-y-1
+            overflow-y-auto rounded-xl
+            p-1 outline-none
           "
         >
           {options.map((option, index) => {
             const selected = option.value === value;
+
             const highlighted = activeIndex === index;
 
             return (
@@ -340,7 +358,7 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
                     "flex h-9 w-9 shrink-0 items-center",
                     "justify-center rounded-[10px]",
                     selected
-                      ? "bg-brand text-white"
+                      ? "bg-brand text-brand-on"
                       : "bg-brand-soft text-brand",
                   ].join(" ")}
                 >
@@ -361,17 +379,57 @@ function CategoryDropdown({ options, value, onChange, disabled }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Live treatment card
-// ---------------------------------------------------------------------------
+// ============================================================
+// LIVE TREATMENT CARD
+// ============================================================
 
 export function TreatmentCard({ service }) {
-  const fallbackImage = getFallbackImage(service.category);
+  const categoryFallback = getFallbackImage(service.category);
+
+  const localArtwork = getServiceArtwork(service);
+
+  const remoteImage =
+    typeof service.imageUrl === "string" ? service.imageUrl.trim() : "";
+
+  // Prefer the backend URL, followed by local artwork.
+  const imageSrc = remoteImage || localArtwork || categoryFallback;
+
+  // Sequelize may return prices as decimal strings.
+  const numericPrice = Number(service.price);
 
   const price =
-    typeof service.price === "number" && Number.isFinite(service.price)
-      ? currencyFormatter.format(service.price)
+    service.price != null &&
+    String(service.price).trim() !== "" &&
+    Number.isFinite(numericPrice)
+      ? currencyFormatter.format(numericPrice)
       : "Price unavailable";
+
+  function handleImageError(event) {
+    const image = event.currentTarget;
+
+    // Try the local service artwork if a remote image fails.
+    if (
+      !image.dataset.triedLocal &&
+      localArtwork &&
+      image.getAttribute("src") !== localArtwork
+    ) {
+      image.dataset.triedLocal = "1";
+      image.src = localArtwork;
+      return;
+    }
+
+    // Otherwise try the old category fallback.
+    if (
+      !image.dataset.triedCategory &&
+      image.getAttribute("src") !== categoryFallback
+    ) {
+      image.dataset.triedCategory = "1";
+      image.src = categoryFallback;
+      return;
+    }
+
+    image.style.display = "none";
+  }
 
   return (
     <article
@@ -384,24 +442,27 @@ export function TreatmentCard({ service }) {
         motion-reduce:transition-none
       "
     >
-      <div className="bl-category-image !aspect-[16/10]">
+      {/* Service illustration */}
+      <div
+        className="
+          bl-category-image
+          !aspect-[16/10] !overflow-hidden
+          bg-brand-soft
+        "
+      >
         <img
-          src={service.imageUrl || fallbackImage}
-          alt=""
-          width="560"
-          height="360"
+          key={`${service.id}-${imageSrc}`}
+          src={imageSrc}
+          alt={`${service.name} salon treatment illustration`}
           loading="lazy"
+          decoding="async"
+          onError={handleImageError}
           className="
-            h-full w-full object-cover
-            motion-reduce:!transform-none
+            block h-full w-full object-cover
+            transition-transform duration-500
+            group-hover:scale-105
+            motion-reduce:transform-none
           "
-          onError={(event) => {
-            const image = event.currentTarget;
-
-            if (image.getAttribute("src") !== fallbackImage) {
-              image.src = fallbackImage;
-            }
-          }}
         />
 
         <span
@@ -418,13 +479,15 @@ export function TreatmentCard({ service }) {
         </span>
       </div>
 
+      {/* Service information */}
       <div className="bl-category-body !p-5">
         <div className="flex flex-1 flex-col gap-2">
           <h3
             className="
-            break-words font-display !text-xl
-            !font-bold !tracking-tight text-ink
-          "
+              break-words font-display
+              !text-xl !font-bold
+              !tracking-tight text-ink
+            "
           >
             {service.name}
           </h3>
@@ -432,16 +495,16 @@ export function TreatmentCard({ service }) {
           {service.description && (
             <p
               className="
-              !mt-0 line-clamp-2
-              !text-sm !leading-6 text-muted
-            "
+                !mt-0 line-clamp-2
+                !text-sm !leading-6 text-muted
+              "
             >
               {service.description}
             </p>
           )}
         </div>
 
-        {/* Actual backend price and duration */}
+        {/* Price and duration */}
         <div
           className="
             mt-5 flex flex-wrap items-end
@@ -454,9 +517,10 @@ export function TreatmentCard({ service }) {
 
             <span
               className="
-              font-display text-xl font-extrabold
-              tracking-tight text-ink
-            "
+                font-display text-xl
+                font-extrabold tracking-tight
+                text-ink
+              "
             >
               {price}
             </span>
@@ -464,25 +528,32 @@ export function TreatmentCard({ service }) {
 
           <div
             className="
-            rounded-lg bg-canvas px-3 py-2
-            text-xs font-medium text-muted
-          "
+              rounded-lg bg-canvas
+              px-3 py-2 text-xs
+              font-medium text-muted
+            "
           >
             {formatDuration(service.durationMinutes)}
           </div>
         </div>
 
+        {/* View details */}
         <Link
           to={`/services/${encodeURIComponent(service.id)}`}
           aria-label={`View details for ${service.name}`}
           className="
-            mt-5 flex min-h-11 items-center justify-between
-            gap-3 rounded-xl border border-brand-accent/40
+            mt-5 flex min-h-11
+            items-center justify-between gap-3
+            rounded-xl border
+            border-brand-accent/40
             bg-brand-soft px-4 py-2.5
             text-sm font-semibold !text-brand
             transition-colors duration-200
-            hover:border-brand hover:bg-brand hover:!text-white
-            focus-visible:ring-2 focus-visible:ring-brand
+            hover:border-brand
+            hover:bg-brand
+            hover:!text-brand-on
+            focus-visible:ring-2
+            focus-visible:ring-brand
             focus-visible:ring-offset-2
             motion-reduce:transition-none
           "
@@ -503,9 +574,9 @@ export function TreatmentCard({ service }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Loading state
-// ---------------------------------------------------------------------------
+// ============================================================
+// LOADING SKELETON
+// ============================================================
 
 export function TreatmentSkeleton() {
   return (
@@ -514,22 +585,23 @@ export function TreatmentSkeleton() {
         <div
           key={index}
           className="
-            overflow-hidden rounded-[18px]
-            border border-line bg-surface
-          "
+              overflow-hidden rounded-[18px]
+              border border-line bg-surface
+            "
         >
           <div
             className="
-            animate-pulse bg-brand-soft
-            aspect-[16/10] motion-reduce:animate-none
-          "
+                aspect-[16/10]
+                animate-pulse bg-brand-soft
+                motion-reduce:animate-none
+              "
           />
 
           <div
             className="
-            animate-pulse space-y-4 p-5
-            motion-reduce:animate-none
-          "
+                animate-pulse space-y-4 p-5
+                motion-reduce:animate-none
+              "
           >
             <div className="h-5 w-3/5 rounded bg-line" />
 
@@ -540,9 +612,9 @@ export function TreatmentSkeleton() {
 
             <div
               className="
-              flex items-center justify-between
-              border-t border-line pt-4
-            "
+                  flex items-center justify-between
+                  border-t border-line pt-4
+                "
             >
               <div className="space-y-2">
                 <div className="h-3 w-24 rounded bg-line" />
@@ -560,9 +632,9 @@ export function TreatmentSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Error and empty states
-// ---------------------------------------------------------------------------
+// ============================================================
+// ERROR / EMPTY STATE
+// ============================================================
 
 export function TreatmentState({
   title,
@@ -574,20 +646,29 @@ export function TreatmentState({
   return (
     <div
       className="
-      bl-empty !rounded-[18px]
-      !border-line !bg-canvas !py-12
-    "
+        bl-empty !rounded-[18px]
+        !border-line !bg-canvas !py-12
+      "
     >
       <span
         className="
-        flex h-14 w-14 items-center justify-center
-        rounded-2xl bg-brand-soft text-brand
-      "
+          flex h-14 w-14
+          items-center justify-center
+          rounded-2xl bg-brand-soft
+          text-brand
+        "
       >
         <BrandIcon name={icon} size={26} />
       </span>
 
-      <h3 className="font-display !text-xl !font-bold text-ink">{title}</h3>
+      <h3
+        className="
+          font-display !text-xl
+          !font-bold text-ink
+        "
+      >
+        {title}
+      </h3>
 
       <p className="max-w-sm text-sm leading-6 text-muted">{description}</p>
 
@@ -604,9 +685,9 @@ export function TreatmentState({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Main treatment explorer
-// ---------------------------------------------------------------------------
+// ============================================================
+// MAIN TREATMENT EXPLORER
+// ============================================================
 
 export default function TreatmentExplorer() {
   const [services, setServices] = useState([]);
@@ -631,7 +712,7 @@ export default function TreatmentExplorer() {
   const loading = status === "loading";
   const failed = status === "error";
 
-  // Fetch real services and category names from the backend.
+  // Fetch the live service catalog.
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -687,14 +768,18 @@ export default function TreatmentExplorer() {
   }, [loadAttempt]);
 
   const categoryOptions = [
-    { value: "", label: "All treatments" },
+    {
+      value: "",
+      label: "All treatments",
+    },
+
     ...categoryNames.map((category) => ({
       value: category,
       label: category,
     })),
   ];
 
-  // Local search covers every fetched service, not just one API page.
+  // Local search across all fetched pages.
   const searchTerms = normalize(applied.query).split(/\s+/).filter(Boolean);
 
   const results = services.filter((service) => {
@@ -732,7 +817,7 @@ export default function TreatmentExplorer() {
 
     document.getElementById("categories")?.scrollIntoView({
       block: "start",
-      behavior: reducedMotion ? "instant" : "smooth",
+      behavior: reducedMotion ? "auto" : "smooth",
     });
   }
 
@@ -756,12 +841,16 @@ export default function TreatmentExplorer() {
   function retryLoading() {
     setStatus("loading");
     setLoadError("");
+
     setLoadAttempt((attempt) => attempt + 1);
   }
 
   return (
     <>
-      {/* Homepage hero */}
+      {/* ================================================== */}
+      {/* HOMEPAGE HERO */}
+      {/* ================================================== */}
+
       <section
         className="bl-market-hero bl-container"
         aria-labelledby="bl-hero-title"
@@ -806,11 +895,12 @@ export default function TreatmentExplorer() {
           </div>
         </div>
 
-        {/* Treatment search bar */}
+        {/* Treatment search */}
         <form
           className="
             bl-search-bar !gap-2
-            !overflow-visible !rounded-[22px] !p-2.5
+            !overflow-visible
+            !rounded-[22px] !p-2.5
           "
           onSubmit={explore}
           aria-label="Search salon treatments"
@@ -854,7 +944,8 @@ export default function TreatmentExplorer() {
                   !p-0 !text-sm !text-ink
                   !shadow-none !outline-none
                   placeholder:text-muted/80
-                  focus:!outline-none focus:!ring-0
+                  focus:!outline-none
+                  focus:!ring-0
                   [&::-webkit-search-cancel-button]:hidden
                 "
               />
@@ -869,12 +960,14 @@ export default function TreatmentExplorer() {
                   clearSearch();
                 }}
                 className="
-                  flex h-8 w-8 shrink-0
-                  items-center justify-center
-                  rounded-full text-muted
-                  transition-colors
-                  hover:bg-white hover:text-brand
-                  focus-visible:ring-2 focus-visible:ring-brand
+                  flex h-8 w-8
+                  shrink-0 items-center
+                  justify-center rounded-full
+                  text-muted transition-colors
+                  hover:bg-white
+                  hover:text-brand
+                  focus-visible:ring-2
+                  focus-visible:ring-brand
                   motion-reduce:transition-none
                 "
               >
@@ -896,8 +989,10 @@ export default function TreatmentExplorer() {
             className={`
               ${PRIMARY_BUTTON}
               bl-search-button
-              !min-h-[60px] !rounded-[14px] !px-6
-              disabled:cursor-not-allowed disabled:opacity-60
+              !min-h-[60px] !rounded-[14px]
+              !px-6
+              disabled:cursor-not-allowed
+              disabled:opacity-60
             `}
           >
             Explore treatments
@@ -906,10 +1001,15 @@ export default function TreatmentExplorer() {
         </form>
       </section>
 
-      {/* Live treatment catalog */}
+      {/* ================================================== */}
+      {/* LIVE TREATMENT CATALOG */}
+      {/* ================================================== */}
+
       <section
         id="categories"
-        className="bl-container bl-section bl-discover"
+        className="
+          bl-container bl-section bl-discover
+        "
         aria-labelledby="bl-discover-title"
       >
         <div className="bl-section-head">
@@ -926,12 +1026,15 @@ export default function TreatmentExplorer() {
           <Link
             to="/services"
             className="
-              inline-flex min-h-11 shrink-0 items-center
-              gap-2 rounded-xl border border-line
+              inline-flex min-h-11
+              shrink-0 items-center gap-2
+              rounded-xl border border-line
               bg-surface px-4 py-2.5
-              text-sm font-semibold !text-brand
+              text-sm font-semibold
+              !text-brand
               transition-colors duration-200
-              hover:border-brand-accent hover:bg-brand-soft
+              hover:border-brand-accent
+              hover:bg-brand-soft
               motion-reduce:transition-none
             "
           >
@@ -940,12 +1043,13 @@ export default function TreatmentExplorer() {
           </Link>
         </div>
 
-        {/* Live category filters */}
+        {/* Category filters */}
         {loading ? (
           <div
             aria-hidden="true"
             className="
-              mb-5 flex animate-pulse flex-wrap gap-2
+              mb-5 flex animate-pulse
+              flex-wrap gap-2
               motion-reduce:animate-none
             "
           >
@@ -953,7 +1057,10 @@ export default function TreatmentExplorer() {
               <div
                 key={index}
                 style={{ width }}
-                className="h-[42px] rounded-full bg-brand-soft"
+                className="
+                    h-[42px] rounded-full
+                    bg-brand-soft
+                  "
               />
             ))}
           </div>
@@ -978,7 +1085,7 @@ export default function TreatmentExplorer() {
                       "transition-colors duration-200",
                       "motion-reduce:transition-none",
                       active
-                        ? "!border-brand !bg-brand !text-white hover:!bg-brand-hover"
+                        ? "!border-brand !bg-brand !text-brand-on hover:!bg-brand-hover"
                         : "!border-line !bg-surface !text-muted hover:!border-brand-accent hover:!bg-brand-soft hover:!text-brand",
                     ].join(" ")}
                   >
@@ -990,11 +1097,11 @@ export default function TreatmentExplorer() {
           )
         )}
 
-        {/* Result summary */}
+        {/* Results summary */}
         <div
           className="
-            mb-5 flex flex-wrap items-center
-            justify-between gap-3
+            mb-5 flex flex-wrap
+            items-center justify-between gap-3
           "
         >
           <p role="status" aria-live="polite" className="text-sm text-muted">
@@ -1014,10 +1121,11 @@ export default function TreatmentExplorer() {
               type="button"
               onClick={() => selectCategory("")}
               className="
-                inline-flex items-center gap-1.5
-                rounded-lg px-2 py-1.5
-                text-xs font-semibold text-brand
-                hover:bg-brand-soft
+                inline-flex items-center
+                gap-1.5 rounded-lg
+                px-2 py-1.5
+                text-xs font-semibold
+                text-brand hover:bg-brand-soft
               "
             >
               Clear filters
@@ -1026,7 +1134,7 @@ export default function TreatmentExplorer() {
           )}
         </div>
 
-        {/* Catalog content */}
+        {/* Catalog results */}
         <div aria-busy={loading}>
           {loading ? (
             <TreatmentSkeleton />
@@ -1063,8 +1171,9 @@ export default function TreatmentExplorer() {
               {visibleCount < results.length && (
                 <div
                   className="
-                  mt-8 flex flex-col items-center gap-3
-                "
+                    mt-8 flex flex-col
+                    items-center gap-3
+                  "
                 >
                   <p className="text-xs font-medium text-muted">
                     Showing {visibleServices.length} of {results.length}{" "}
@@ -1077,13 +1186,16 @@ export default function TreatmentExplorer() {
                       setVisibleCount((count) => count + DISPLAY_LIMIT)
                     }
                     className="
-                      inline-flex min-h-11 items-center
-                      justify-center gap-2 rounded-xl
-                      border border-line bg-surface
-                      px-6 py-3 text-sm font-semibold text-ink
+                      inline-flex min-h-11
+                      items-center justify-center
+                      gap-2 rounded-xl border
+                      border-line bg-surface
+                      px-6 py-3
+                      text-sm font-semibold text-ink
                       transition-colors duration-200
                       hover:border-brand-accent
-                      hover:bg-brand-soft hover:text-brand
+                      hover:bg-brand-soft
+                      hover:text-brand
                       motion-reduce:transition-none
                     "
                   >

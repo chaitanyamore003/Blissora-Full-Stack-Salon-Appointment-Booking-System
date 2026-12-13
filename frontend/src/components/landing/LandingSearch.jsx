@@ -1,11 +1,17 @@
 import { useEffect, useId, useRef, useState } from "react";
+
 import BrandIcon from "../brand/BrandIcon";
 
 // ============================================================
 // CATEGORY DROPDOWN
 // ============================================================
 
-function CategoryDropdown({ value, categories, onChange, disabled }) {
+function CategoryDropdown({
+  value,
+  categories = [],
+  onChange,
+  disabled = false,
+}) {
   const [open, setOpen] = useState(false);
 
   const containerRef = useRef(null);
@@ -17,12 +23,22 @@ function CategoryDropdown({ value, categories, onChange, disabled }) {
 
   const expanded = open && !disabled;
 
+  // Supports both category objects and category-name strings.
+  // All options are static; no API request is required.
+  const categoryNames = [
+    ...new Set(
+      categories
+        .map((item) => (typeof item === "string" ? item : item?.name))
+        .filter((name) => typeof name === "string" && name.trim()),
+    ),
+  ];
+
   const options = [
     { label: "All categories", value: "" },
 
-    ...categories.map((item) => ({
-      label: item.name,
-      value: item.name,
+    ...categoryNames.map((name) => ({
+      label: name,
+      value: name,
     })),
   ];
 
@@ -46,7 +62,7 @@ function CategoryDropdown({ value, categories, onChange, disabled }) {
     };
   }, [expanded]);
 
-  // Close when the category field becomes disabled.
+  // Close if the dropdown becomes disabled.
   useEffect(() => {
     if (disabled) {
       setOpen(false);
@@ -91,14 +107,12 @@ function CategoryDropdown({ value, categories, onChange, disabled }) {
         event.preventDefault();
 
         items[Math.min(currentIndex + 1, items.length - 1)]?.focus();
-
         break;
 
       case "ArrowUp":
         event.preventDefault();
 
         items[Math.max(currentIndex - 1, 0)]?.focus();
-
         break;
 
       case "Home":
@@ -118,12 +132,15 @@ function CategoryDropdown({ value, categories, onChange, disabled }) {
         if (currentIndex >= 0) {
           selectOption(options[currentIndex].value);
         }
-
         break;
 
       case "Escape":
         event.preventDefault();
         closeDropdown(true);
+        break;
+
+      case "Tab":
+        closeDropdown();
         break;
 
       default:
@@ -142,7 +159,6 @@ function CategoryDropdown({ value, categories, onChange, disabled }) {
       }}
     >
       {/* Dropdown trigger */}
-
       <button
         ref={triggerRef}
         type="button"
@@ -150,7 +166,8 @@ function CategoryDropdown({ value, categories, onChange, disabled }) {
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={expanded}
-        aria-controls={listId}
+        aria-controls={expanded ? listId : undefined}
+        aria-labelledby={labelId}
         onClick={() => setOpen((previous) => !previous)}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -177,7 +194,6 @@ function CategoryDropdown({ value, categories, onChange, disabled }) {
       </button>
 
       {/* Dropdown options */}
-
       {expanded && (
         <div
           id={listId}
@@ -233,8 +249,8 @@ export default function LandingSearch({
   onQueryChange,
   onCategoryChange,
   onSearch,
-  loading,
-  error,
+  loading = false,
+  error = null,
 }) {
   const disabled = loading || Boolean(error);
 
@@ -250,11 +266,11 @@ export default function LandingSearch({
     <div className="lp-container">
       <form
         className="lp-search"
+        role="search"
         onSubmit={handleSubmit}
         aria-label="Search salon treatments"
       >
-        {/* Treatment search */}
-
+        {/* Search input */}
         <label className="lp-search-field">
           <BrandIcon name="search" size={24} />
 
@@ -271,8 +287,7 @@ export default function LandingSearch({
           </span>
         </label>
 
-        {/* Custom category dropdown */}
-
+        {/* Static category dropdown */}
         <CategoryDropdown
           value={category}
           categories={categories}
@@ -280,8 +295,7 @@ export default function LandingSearch({
           disabled={disabled}
         />
 
-        {/* Search action */}
-
+        {/* Search button */}
         <button
           type="submit"
           className="lp-btn lp-btn-dark"

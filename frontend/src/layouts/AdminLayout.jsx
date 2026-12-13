@@ -176,36 +176,33 @@ function AdminNavItem({ to, label, description, icon, end, onNavigate }) {
       to={to}
       end={end}
       onClick={onNavigate}
-      className={({ isActive }) =>
-        `
-          ${FOCUS}
-          group relative flex min-w-0
-          items-center gap-3
-          rounded-xl border px-3 py-3
-          text-left transition-colors duration-200
-          motion-reduce:transition-none
+      className={({ isActive }) => `
+        ${FOCUS}
+        group relative flex min-w-0
+        items-center gap-3
+        rounded-xl border px-3 py-3
+        text-left transition-colors duration-200
+        motion-reduce:transition-none
 
-          ${
-            isActive
-              ? `
-                  border-brand/20
-                  bg-brand-soft !text-brand-text
-                `
-              : `
-                  border-transparent
-                  !text-muted
-                  hover:border-line
-                  hover:bg-secondary
-                  hover:!text-ink
-                `
-          }
-        `
-      }
+        ${
+          isActive
+            ? `
+              border-brand/20
+              bg-brand-soft !text-brand-text
+            `
+            : `
+              border-transparent
+              !text-muted
+              hover:border-line
+              hover:bg-secondary
+              hover:!text-ink
+            `
+        }
+      `}
     >
       {({ isActive }) => (
         <>
           {/* Active route indicator */}
-
           {isActive && (
             <span
               aria-hidden="true"
@@ -217,7 +214,6 @@ function AdminNavItem({ to, label, description, icon, end, onNavigate }) {
           )}
 
           {/* Navigation icon */}
-
           <span
             className={`
               flex h-10 w-10 shrink-0
@@ -230,10 +226,10 @@ function AdminNavItem({ to, label, description, icon, end, onNavigate }) {
                 isActive
                   ? "bg-brand text-brand-on"
                   : `
-                      bg-secondary text-muted
-                      group-hover:bg-brand-soft
-                      group-hover:text-brand-text
-                    `
+                    bg-secondary text-muted
+                    group-hover:bg-brand-soft
+                    group-hover:text-brand-text
+                  `
               }
             `}
           >
@@ -241,11 +237,12 @@ function AdminNavItem({ to, label, description, icon, end, onNavigate }) {
           </span>
 
           {/* Navigation label */}
-
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span
               className={`
-                break-words text-sm font-semibold leading-5
+                break-words text-sm
+                font-semibold leading-5
+
                 ${isActive ? "text-brand-text" : "text-ink"}
               `}
             >
@@ -261,8 +258,10 @@ function AdminNavItem({ to, label, description, icon, end, onNavigate }) {
             name="chevron"
             size={15}
             className={`
-              shrink-0 transition-transform duration-200
+              shrink-0
+              transition-transform duration-200
               motion-reduce:transition-none
+
               ${
                 isActive
                   ? "text-brand-text"
@@ -287,7 +286,6 @@ function AdminNavigation({ onNavigate }) {
       className="flex min-w-0 flex-col gap-4"
     >
       {/* Management links */}
-
       <div className="flex min-w-0 flex-col gap-2">
         <p
           className="
@@ -306,7 +304,6 @@ function AdminNavigation({ onNavigate }) {
       </div>
 
       {/* Shared account settings */}
-
       <div className="flex min-w-0 flex-col gap-2 border-t border-line pt-4">
         <p
           className="
@@ -409,26 +406,27 @@ function AdminSidebar({ user }) {
     <aside
       aria-label="Administrator sidebar"
       className="
-        hidden min-w-0 lg:sticky lg:top-24
+        hidden min-w-0
+        lg:sticky lg:top-24
         lg:flex lg:max-h-[calc(100dvh-7rem)]
         lg:flex-col lg:gap-5
         lg:overflow-y-auto
         lg:overscroll-contain
-        lg:pr-1 lg:pb-2
+        lg:pr-2 lg:pb-3
         [scrollbar-width:thin]
+        [scrollbar-color:var(--theme-border)_transparent]
       "
     >
       {/* Workspace heading */}
-
       <WorkspaceIntroduction />
 
       {/* Sidebar panel */}
-
       <div
         className="
           flex min-w-0 flex-col gap-5
           rounded-panel border border-line
           bg-surface p-3 shadow-card
+          xl:p-4
         "
       >
         <AdminIdentity user={user} />
@@ -437,7 +435,6 @@ function AdminSidebar({ user }) {
       </div>
 
       {/* Payment environment */}
-
       <TestEnvironmentNotice />
     </aside>
   );
@@ -473,7 +470,6 @@ function MobileAdminNavigation({ user }) {
       className="flex min-w-0 flex-col gap-4 lg:hidden"
     >
       {/* Compact administrator identity */}
-
       <div
         className="
           flex min-w-0 items-center gap-3
@@ -508,7 +504,6 @@ function MobileAdminNavigation({ user }) {
       </div>
 
       {/* Collapsible workspace navigation */}
-
       <div
         className="
           min-w-0 overflow-hidden
@@ -578,7 +573,12 @@ function MobileAdminNavigation({ user }) {
         </button>
 
         <div id={menuId} hidden={!open}>
-          <div className="flex min-w-0 flex-col gap-4 border-t border-line p-3">
+          <div
+            className="
+              flex min-w-0 flex-col gap-4
+              border-t border-line p-3
+            "
+          >
             <AdminNavigation onNavigate={closeMenu} />
 
             <TestEnvironmentNotice />
@@ -639,7 +639,6 @@ export default function AdminLayout() {
       "
     >
       {/* Accessibility: skip navigation */}
-
       <a
         href="#admin-main-content"
         className="
@@ -656,44 +655,40 @@ export default function AdminLayout() {
       </a>
 
       {/* Shared application navbar */}
-
       <TopNav />
 
       {/* Administrator workspace */}
-
       <div
         className="
-          mx-auto w-full max-w-[1600px] flex-1
+          mx-auto w-full max-w-none flex-1
           px-4 py-6
           sm:px-6 sm:py-8
           lg:px-8 lg:py-10
           xl:px-10
+          2xl:px-12
         "
       >
         <div
           className="
             grid min-w-0 items-start gap-6
-            lg:grid-cols-[248px_minmax(0,1fr)]
-            lg:gap-7
-            xl:grid-cols-[264px_minmax(0,1fr)]
-            xl:gap-9
+            lg:grid-cols-[300px_minmax(0,1fr)]
+            lg:gap-8
+            xl:grid-cols-[340px_minmax(0,1fr)]
+            xl:gap-10
           "
         >
           {/* Desktop navigation */}
-
           <AdminSidebar user={user} />
 
           {/* Mobile and tablet navigation */}
-
           <MobileAdminNavigation user={user} />
 
           {/* Administrative pages */}
-
           <div className="min-w-0">
             <main
               id="admin-main-content"
               tabIndex={-1}
-              className="min-w-0 scroll-mt-28"
+              className="w-full min-w-0 scroll-mt-28"
             >
               <Outlet />
             </main>

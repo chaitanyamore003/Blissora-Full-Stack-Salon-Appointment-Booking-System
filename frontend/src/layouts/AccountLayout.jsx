@@ -101,9 +101,7 @@ function getRoleConfig(role) {
 function getAccountTabs(role) {
   return [
     OVERVIEW_TAB,
-
     ...(role === "CUSTOMER" ? CUSTOMER_TABS : []),
-
     ...SETTINGS_TABS,
   ];
 }
@@ -165,7 +163,6 @@ function AccountAvatar({ name, compact = false }) {
 
 function AccountIdentity({ user }) {
   const name = user?.name?.trim() || "Blissora member";
-
   const roleConfig = getRoleConfig(user?.role);
 
   return (
@@ -177,7 +174,6 @@ function AccountIdentity({ user }) {
       "
     >
       {/* Account information */}
-
       <div className="flex min-w-0 items-center gap-3">
         <AccountAvatar name={name} />
 
@@ -191,10 +187,9 @@ function AccountIdentity({ user }) {
       </div>
 
       {/* Account email */}
-
       {user?.email && (
         <div className="flex min-w-0 items-center gap-2">
-          <BrandIcon name="mail" size={15} className="text-muted" />
+          <BrandIcon name="mail" size={15} className="shrink-0 text-muted" />
 
           <p title={user.email} className="min-w-0 truncate text-xs text-muted">
             {user.email}
@@ -203,7 +198,6 @@ function AccountIdentity({ user }) {
       )}
 
       {/* Account role */}
-
       <div className="flex items-center gap-2 border-t border-line pt-3">
         <BrandIcon name="shield" size={16} className="text-brand-text" />
 
@@ -225,36 +219,31 @@ function AccountNavItem({ to, label, description, icon, end, onNavigate }) {
       to={to}
       end={end}
       onClick={onNavigate}
-      className={({ isActive }) =>
-        `
-          ${FOCUS}
-          group relative flex min-w-0
-          items-center gap-3
-          rounded-xl border px-3 py-3
-          text-left transition-colors duration-200
-          motion-reduce:transition-none
+      className={({ isActive }) => `
+        ${FOCUS}
+        group relative flex min-w-0
+        items-center gap-3
+        rounded-xl border px-3.5 py-3
+        text-left transition-colors duration-200
+        motion-reduce:transition-none
 
-          ${
-            isActive
-              ? `
-                  border-brand/20
-                  bg-brand-soft !text-brand-text
-                `
-              : `
-                  border-transparent
-                  !text-muted
-                  hover:border-line
-                  hover:bg-secondary
-                  hover:!text-ink
-                `
-          }
-        `
-      }
+        ${
+          isActive
+            ? `
+              border-brand/20
+              bg-brand-soft !text-brand-text
+            `
+            : `
+              border-transparent !text-muted
+              hover:border-line hover:bg-secondary
+              hover:!text-ink
+            `
+        }
+      `}
     >
       {({ isActive }) => (
         <>
-          {/* Active route indicator */}
-
+          {/* Active indicator */}
           {isActive && (
             <span
               aria-hidden="true"
@@ -266,7 +255,6 @@ function AccountNavItem({ to, label, description, icon, end, onNavigate }) {
           )}
 
           {/* Navigation icon */}
-
           <span
             className={`
               flex h-10 w-10 shrink-0
@@ -279,10 +267,10 @@ function AccountNavItem({ to, label, description, icon, end, onNavigate }) {
                 isActive
                   ? "bg-brand text-brand-on"
                   : `
-                      bg-secondary text-muted
-                      group-hover:bg-brand-soft
-                      group-hover:text-brand-text
-                    `
+                    bg-secondary text-muted
+                    group-hover:bg-brand-soft
+                    group-hover:text-brand-text
+                  `
               }
             `}
           >
@@ -290,7 +278,6 @@ function AccountNavItem({ to, label, description, icon, end, onNavigate }) {
           </span>
 
           {/* Navigation text */}
-
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span
               className={`
@@ -309,7 +296,6 @@ function AccountNavItem({ to, label, description, icon, end, onNavigate }) {
           </span>
 
           {/* Navigation arrow */}
-
           <BrandIcon
             name="chevron"
             size={15}
@@ -372,15 +358,11 @@ function AccountNavigation({ role, onNavigate }) {
 
   return (
     <nav aria-label="Account sections" className="flex min-w-0 flex-col gap-4">
-      {/* Overview and customer account pages */}
-
       <NavigationGroup
         title="My account"
         tabs={[OVERVIEW_TAB, ...(isCustomer ? CUSTOMER_TABS : [])]}
         onNavigate={onNavigate}
       />
-
-      {/* Shared account settings */}
 
       <NavigationGroup
         title="Preferences"
@@ -469,8 +451,6 @@ function WorkspaceShortcut({ role, onNavigate }) {
           motion-reduce:transition-none
         `}
       >
-        {/* Workspace icon */}
-
         <span
           className="
             flex h-10 w-10 shrink-0
@@ -488,8 +468,6 @@ function WorkspaceShortcut({ role, onNavigate }) {
             size={21}
           />
         </span>
-
-        {/* Workspace information */}
 
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-sm font-bold text-ink">
@@ -535,7 +513,8 @@ function AccountSecurityNotice() {
         className="
           flex h-9 w-9 shrink-0
           items-center justify-center
-          rounded-lg bg-brand-soft text-brand-text
+          rounded-lg bg-brand-soft
+          text-brand-text
         "
       >
         <BrandIcon name="shield" size={20} />
@@ -624,32 +603,30 @@ function AccountSidebar({ user }) {
         lg:flex-col lg:gap-5
         lg:overflow-y-auto
         lg:overscroll-contain
-        lg:pr-1 lg:pb-2
+        lg:pr-2 lg:pb-3
         [scrollbar-width:thin]
+        [scrollbar-color:var(--theme-border)_transparent]
       "
     >
       {/* Account heading */}
-
       <div className="shrink-0">
         <AccountIntroduction role={role} />
       </div>
 
       {/* Account identity and navigation */}
-
       <div
         className="
           flex min-w-0 shrink-0 flex-col gap-5
           rounded-panel border border-line
           bg-surface p-3 shadow-card
+          xl:p-4
         "
       >
         <AccountIdentity user={user} />
-
         <AccountNavigation role={role} />
       </div>
 
       {/* Role-specific shortcuts */}
-
       <div className="flex min-w-0 shrink-0 flex-col gap-4">
         {role === "CUSTOMER" ? (
           <CustomerBookingShortcut />
@@ -669,15 +646,11 @@ function AccountSidebar({ user }) {
 
 function MobileAccountNavigation({ user, pathname }) {
   const menuId = useId();
-
   const [open, setOpen] = useState(false);
 
   const role = user?.role;
-
   const name = user?.name?.trim() || "Blissora member";
-
   const roleConfig = getRoleConfig(role);
-
   const activeSection = getActiveSection(pathname, role);
 
   function closeMenu() {
@@ -690,7 +663,6 @@ function MobileAccountNavigation({ user, pathname }) {
       className="flex min-w-0 flex-col gap-4 lg:hidden"
     >
       {/* Compact account identity */}
-
       <div
         className="
           flex min-w-0 items-center gap-3
@@ -719,7 +691,8 @@ function MobileAccountNavigation({ user, pathname }) {
           className="
             flex h-9 w-9 shrink-0
             items-center justify-center
-            rounded-xl bg-brand-soft text-brand-text
+            rounded-xl bg-brand-soft
+            text-brand-text
           "
         >
           <BrandIcon name="shield" size={20} />
@@ -727,7 +700,6 @@ function MobileAccountNavigation({ user, pathname }) {
       </div>
 
       {/* Collapsible account menu */}
-
       <div
         className="
           min-w-0 overflow-hidden
@@ -750,8 +722,7 @@ function MobileAccountNavigation({ user, pathname }) {
             motion-reduce:transition-none
           `}
         >
-          {/* Active account section */}
-
+          {/* Active section */}
           <span className="flex min-w-0 items-center gap-3">
             <span
               className="
@@ -773,7 +744,6 @@ function MobileAccountNavigation({ user, pathname }) {
           </span>
 
           {/* Expand/collapse control */}
-
           <span
             className="
               flex shrink-0 items-center
@@ -801,9 +771,13 @@ function MobileAccountNavigation({ user, pathname }) {
         </button>
 
         {/* Expanded account navigation */}
-
         <div id={menuId} hidden={!open}>
-          <div className="flex min-w-0 flex-col gap-4 border-t border-line p-3">
+          <div
+            className="
+              flex min-w-0 flex-col gap-4
+              border-t border-line p-3
+            "
+          >
             <AccountNavigation role={role} onNavigate={closeMenu} />
 
             {role === "CUSTOMER" ? (
@@ -860,7 +834,6 @@ function AccountWorkspaceFooter() {
 
 export default function AccountLayout() {
   const { user } = useAuth();
-
   const location = useLocation();
 
   return (
@@ -873,7 +846,6 @@ export default function AccountLayout() {
       "
     >
       {/* Accessibility: skip navigation */}
-
       <a
         href="#main-content"
         className="
@@ -893,35 +865,32 @@ export default function AccountLayout() {
       </a>
 
       {/* Shared application navbar */}
-
       <TopNav />
 
       {/* Account workspace */}
-
       <div
         className="
-          mx-auto w-full max-w-[1440px] flex-1
-          px-4 py-6
-          sm:px-6 sm:py-8
-          lg:px-8 lg:py-10
-          xl:px-10
-        "
+        mx-auto w-full max-w-none flex-1
+        px-4 py-6
+        sm:px-6 sm:py-8
+        lg:px-8 lg:py-10
+        xl:px-10
+        2xl:px-12
+      "
       >
         <div
           className="
             grid min-w-0 items-start gap-6
-            lg:grid-cols-[248px_minmax(0,1fr)]
+            lg:grid-cols-[300px_minmax(0,1fr)]
             lg:gap-8
-            xl:grid-cols-[264px_minmax(0,1fr)]
+            xl:grid-cols-[340px_minmax(0,1fr)]
             xl:gap-10
           "
         >
           {/* Desktop sidebar */}
-
           <AccountSidebar user={user} />
 
           {/* Mobile and tablet navigation */}
-
           <MobileAccountNavigation
             key={`${user?.role}:${location.pathname}`}
             user={user}
@@ -929,7 +898,6 @@ export default function AccountLayout() {
           />
 
           {/* Nested account pages */}
-
           <div className="min-w-0">
             <main
               id="main-content"
@@ -939,7 +907,7 @@ export default function AccountLayout() {
                 min-w-0 scroll-mt-28
               "
             >
-              <div className="w-full max-w-4xl">
+              <div className="w-full min-w-0">
                 <Outlet />
               </div>
             </main>
