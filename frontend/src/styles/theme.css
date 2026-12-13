@@ -305,3 +305,20 @@ html[data-theme="dark"] .bn-mobile-panel .bn-btn-ghost {
   color: var(--theme-placeholder);
   opacity: 1;
 }
+
+/* =========================================================
+   Razorpay checkout — prevent an opaque iframe background
+   ========================================================= */
+
+/*
+ * Razorpay's checkout uses a light document.
+ * Give its iframe a matching colour scheme so the browser
+ * can preserve transparent areas around the payment form.
+ *
+ * Keep these selectors global: the checkout is injected
+ * outside the normal React page layout.
+ */
+iframe.razorpay-checkout-frame,
+.razorpay-container iframe {
+  color-scheme: light !important;
+}

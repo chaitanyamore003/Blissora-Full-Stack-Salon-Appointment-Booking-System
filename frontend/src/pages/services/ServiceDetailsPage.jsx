@@ -7,12 +7,14 @@ import { getErrorInfo } from "../../api/client.api";
 
 import BrandIcon from "../../components/brand/BrandIcon";
 import StaffCard from "../../components/staff/StaffCard";
+
 import { categories } from "../../components/discovery/catalog";
 import { TreatmentState } from "../../components/discovery/TreatmentExplorer";
 
 const FOCUS = `
   focus-visible:outline-none focus-visible:ring-2
   focus-visible:ring-brand focus-visible:ring-offset-2
+  focus-visible:ring-offset-surface
 `;
 
 const STAFF_GRID = "grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3";
@@ -45,14 +47,21 @@ function getFallbackImage(category) {
   return asset("hero.svg");
 }
 
-function formatPrice(price) {
-  return Number.isFinite(price)
+function formatPrice(value) {
+  const price = Number(value);
+
+  return value != null &&
+    String(value).trim() !== "" &&
+    Number.isFinite(price) &&
+    price >= 0
     ? currencyFormatter.format(price)
     : "Unavailable";
 }
 
-function formatDuration(minutes) {
-  if (!Number.isFinite(minutes) || minutes <= 0) {
+function formatDuration(value) {
+  const minutes = Number(value);
+
+  if (!Number.isSafeInteger(minutes) || minutes <= 0) {
     return "Unavailable";
   }
 
@@ -64,7 +73,9 @@ function formatDuration(minutes) {
   return remaining ? `${hours} hr ${remaining} min` : `${hours} hr`;
 }
 
-// Find professionals assigned to the selected treatment.
+// Preserve existing service-assignment checks.
+// Staff lists may be paginated, so do not claim these are all staff
+// if the API reports more than the returned records.
 async function getEligibleProfessionals(serviceId, signal) {
   const response = await getStaff({ signal });
 
@@ -85,7 +96,6 @@ async function getEligibleProfessionals(serviceId, signal) {
     activeStaff.map(async (member) => {
       let services = member.services;
 
-      // Fetch assignments separately when the listing omits them.
       if (!Array.isArray(services)) {
         const data = await getStaffServices(member.id, { signal });
 
@@ -119,79 +129,40 @@ async function getEligibleProfessionals(serviceId, signal) {
   };
 }
 
-function ClockIcon({ className = "h-5 w-5" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </svg>
-  );
-}
-
-function CalendarIcon({ className = "h-5 w-5" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="3" y="5" width="18" height="16" rx="2" />
-      <path d="M16 3v4M8 3v4M3 10h18" />
-      <path d="m9 15 2 2 4-4" />
-    </svg>
-  );
-}
-
-// Treatment details loading state.
 function ServiceSkeleton() {
   return (
-    <div role="status" aria-label="Loading treatment details">
+    <div
+      role="status"
+      aria-label="Loading treatment details"
+      className="
+        grid animate-pulse gap-6
+        lg:grid-cols-2 lg:gap-8
+        motion-reduce:animate-none
+      "
+    >
+      <div className="aspect-[5/4] rounded-panel bg-secondary" />
+
       <div
-        aria-hidden="true"
         className="
-          grid animate-pulse gap-8
-          lg:grid-cols-2 motion-reduce:animate-none
+          flex flex-col gap-6 rounded-panel
+          border border-line bg-surface p-6 sm:p-8
         "
       >
-        <div className="aspect-[5/4] rounded-panel bg-brand-soft" />
+        <div className="h-3 w-24 rounded bg-secondary" />
+        <div className="h-10 w-4/5 rounded bg-line" />
 
-        <div
-          className="
-          space-y-6 rounded-panel border border-line
-          bg-surface p-6 sm:p-8
-        "
-        >
-          <div className="h-4 w-28 rounded bg-brand-soft" />
-          <div className="h-10 w-4/5 rounded-lg bg-line" />
-
-          <div className="space-y-3">
-            <div className="h-4 w-full rounded bg-brand-soft" />
-            <div className="h-4 w-5/6 rounded bg-brand-soft" />
-            <div className="h-4 w-2/3 rounded bg-brand-soft" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 border-t border-line pt-6">
-            <div className="h-24 rounded-xl bg-brand-soft" />
-            <div className="h-24 rounded-xl bg-brand-soft" />
-          </div>
-
-          <div className="h-12 rounded-xl bg-line" />
-          <div className="h-11 rounded-xl bg-brand-soft" />
+        <div className="space-y-3">
+          <div className="h-4 w-full rounded bg-secondary" />
+          <div className="h-4 w-5/6 rounded bg-secondary" />
+          <div className="h-4 w-2/3 rounded bg-secondary" />
         </div>
+
+        <div className="grid grid-cols-2 gap-3 border-t border-line pt-6">
+          <div className="h-24 rounded-xl bg-secondary" />
+          <div className="h-24 rounded-xl bg-secondary" />
+        </div>
+
+        <div className="h-12 rounded-xl bg-brand-soft" />
       </div>
     </div>
   );
@@ -199,55 +170,42 @@ function ServiceSkeleton() {
 
 function ProfessionalsSkeleton() {
   return (
-    <div role="status" aria-label="Loading eligible professionals">
-      <div className={STAFF_GRID} aria-hidden="true">
-        {[0, 1, 2].map((index) => (
-          <div
-            key={index}
-            className="
-              animate-pulse overflow-hidden rounded-[18px]
-              border border-line bg-surface
-              motion-reduce:animate-none
-            "
-          >
-            <div
-              className="
-              flex items-center gap-4 border-b border-line
-              bg-brand-soft/60 p-6
-            "
-            >
-              <div className="h-[72px] w-[72px] shrink-0 rounded-2xl bg-line" />
+    <div
+      role="status"
+      aria-label="Loading eligible professionals"
+      className={STAFF_GRID}
+    >
+      {[0, 1, 2].map((index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className="
+            animate-pulse overflow-hidden rounded-panel
+            border border-line bg-surface
+            motion-reduce:animate-none
+          "
+        >
+          <div className="flex items-center gap-4 border-b border-line p-6">
+            <div className="h-[72px] w-[72px] shrink-0 rounded-2xl bg-brand-soft" />
 
-              <div className="flex flex-1 flex-col gap-3">
-                <div className="h-5 w-3/4 rounded bg-line" />
-                <div className="h-3 w-1/2 rounded bg-line" />
-                <div className="h-3 w-2/3 rounded bg-line" />
-              </div>
-            </div>
-
-            <div className="space-y-5 p-6">
-              <div className="space-y-3">
-                <div className="h-3 w-full rounded bg-brand-soft" />
-                <div className="h-3 w-4/5 rounded bg-brand-soft" />
-              </div>
-
-              <div className="flex gap-2">
-                <div className="h-8 w-24 rounded-lg bg-brand-soft" />
-                <div className="h-8 w-20 rounded-lg bg-brand-soft" />
-              </div>
-
-              <div className="border-t border-line pt-5">
-                <div className="h-11 rounded-xl bg-brand-soft" />
-              </div>
+            <div className="flex flex-1 flex-col gap-3">
+              <div className="h-5 w-3/4 rounded bg-line" />
+              <div className="h-3 w-1/2 rounded bg-secondary" />
+              <div className="h-3 w-2/3 rounded bg-secondary" />
             </div>
           </div>
-        ))}
-      </div>
+
+          <div className="space-y-4 p-6">
+            <div className="h-3 w-full rounded bg-secondary" />
+            <div className="h-3 w-4/5 rounded bg-secondary" />
+            <div className="h-11 rounded-xl bg-brand-soft" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
-// Main treatment presentation.
 function ServiceDetails({ service }) {
   const fallbackImage = getFallbackImage(service.category);
 
@@ -271,7 +229,7 @@ function ServiceDetails({ service }) {
         className="
           relative aspect-[5/4] overflow-hidden
           rounded-panel border border-line
-          bg-brand-soft shadow-soft
+          bg-secondary shadow-card
         "
       >
         <img
@@ -295,10 +253,12 @@ function ServiceDetails({ service }) {
           <span
             className="
               absolute left-4 top-4
-              max-w-[calc(100%-32px)] truncate
-              rounded-lg border border-white/60
-              bg-white/95 px-3.5 py-2
-              text-xs font-semibold text-ink shadow-soft
+              max-w-[calc(100%-32px)]
+              truncate rounded-full
+              border border-line bg-surface/95
+              px-4 py-2 text-xs
+              font-semibold text-ink shadow-soft
+              backdrop-blur-sm
             "
           >
             {service.category}
@@ -311,56 +271,63 @@ function ServiceDetails({ service }) {
         className="
           flex min-w-0 flex-col gap-6
           rounded-panel border border-line
-          bg-surface p-6 shadow-soft sm:p-8
+          bg-surface p-5 shadow-card
+          sm:p-7 lg:p-8
         "
       >
         <div className="flex flex-col gap-3">
-          <p
+          <span
             className="
-              text-xs font-semibold uppercase
-              tracking-eyebrow text-brand
+              text-[11px] font-bold uppercase
+              tracking-eyebrow text-brand-text
             "
           >
             {service.category || "Salon treatment"}
-          </p>
+          </span>
 
           <h1
             id="service-title"
             className="
-              break-words font-display !text-3xl
-              !font-extrabold !tracking-headline
-              !leading-tight text-ink sm:!text-4xl
+              break-words font-display
+              !text-3xl !font-extrabold
+              !leading-tight !tracking-headline
+              !text-ink sm:!text-4xl
             "
           >
             {service.name}
+            <span className="text-brand">.</span>
           </h1>
 
-          {service.description && (
+          {service.description ? (
             <p
               className="
                 whitespace-pre-line break-words
-                text-sm !leading-7 text-muted
+                text-sm leading-7 text-muted
               "
             >
               {service.description}
             </p>
+          ) : (
+            <p className="text-sm leading-7 text-muted">
+              Take a little time for yourself with this Blissora treatment.
+            </p>
           )}
         </div>
 
-        {/* Price and treatment duration */}
+        {/* Price and duration */}
         <dl className="grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
           <div
             className="
-              flex min-w-0 flex-col gap-3 rounded-xl
+              flex flex-col gap-3 rounded-card
               border border-line bg-canvas p-4
             "
           >
             <dt className="flex items-center gap-2 text-xs font-medium text-muted">
               <span
                 className="
-                  flex h-8 w-8 items-center justify-center
-                  rounded-lg bg-brand-soft text-base
-                  font-semibold text-brand
+                  flex h-9 w-9 items-center justify-center
+                  rounded-xl bg-brand-soft
+                  font-bold text-brand-text
                 "
               >
                 ₹
@@ -370,8 +337,9 @@ function ServiceDetails({ service }) {
 
             <dd
               className="
-                break-words font-display text-2xl
-                font-extrabold tracking-tight text-ink
+                break-words font-display
+                text-2xl font-extrabold
+                tracking-tight text-ink
               "
             >
               {formatPrice(service.price)}
@@ -382,26 +350,27 @@ function ServiceDetails({ service }) {
 
           <div
             className="
-              flex min-w-0 flex-col gap-3 rounded-xl
+              flex flex-col gap-3 rounded-card
               border border-line bg-canvas p-4
             "
           >
             <dt className="flex items-center gap-2 text-xs font-medium text-muted">
               <span
                 className="
-                  flex h-8 w-8 items-center justify-center
-                  rounded-lg bg-brand-soft text-brand
+                  flex h-9 w-9 items-center justify-center
+                  rounded-xl bg-brand-soft text-brand-text
                 "
               >
-                <ClockIcon className="h-[18px] w-[18px]" />
+                <BrandIcon name="clock" size={19} />
               </span>
-              Duration
+              Treatment duration
             </dt>
 
             <dd
               className="
-                break-words font-display text-2xl
-                font-extrabold tracking-tight text-ink
+                break-words font-display
+                text-2xl font-extrabold
+                tracking-tight text-ink
               "
             >
               {formatDuration(service.durationMinutes)}
@@ -412,19 +381,27 @@ function ServiceDetails({ service }) {
         </dl>
 
         {/* Booking information */}
-        <div className="flex items-start gap-3 rounded-xl bg-brand-soft p-4">
-          <span className="mt-0.5 shrink-0 text-brand">
-            <BrandIcon name="info" size={19} />
-          </span>
+        <div
+          className="
+            flex items-start gap-3 rounded-xl
+            border border-brand/10
+            bg-brand-soft p-4
+          "
+        >
+          <BrandIcon
+            name="info"
+            size={19}
+            className="mt-0.5 shrink-0 text-brand-text"
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <p className="text-xs font-semibold text-brand">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="text-xs font-bold text-brand-text">
               Make time for yourself
             </p>
 
             <p className="text-xs leading-6 text-muted">
-              Choose your preferred professional, date and time. Appointment
-              availability is checked before you complete your booking.
+              Choose your preferred professional, date and time. Availability is
+              checked before your booking is created.
             </p>
           </div>
         </div>
@@ -435,25 +412,27 @@ function ServiceDetails({ service }) {
             to={bookingUrl}
             className={`
               ${FOCUS}
-              group flex min-h-12 w-full
-              items-center justify-center gap-3
-              rounded-xl bg-brand px-5 py-3
-              text-sm font-semibold !text-white
+              group inline-flex min-h-[48px]
+              w-full items-center justify-center gap-3
+              rounded-xl border border-transparent
+              bg-brand px-5 py-3
+              text-sm font-semibold !text-brand-on
               transition-colors duration-200
-              hover:bg-brand-hover motion-reduce:transition-none
+              hover:bg-brand-hover
+              motion-reduce:transition-none
             `}
           >
-            <CalendarIcon />
+            <BrandIcon name="calendar" size={19} />
             Book appointment
-            <span
+            <BrandIcon
+              name="arrow"
+              size={18}
               className="
                 transition-transform duration-200
                 group-hover:translate-x-0.5
                 motion-reduce:transform-none
               "
-            >
-              <BrandIcon name="arrow" size={18} />
-            </span>
+            />
           </Link>
 
           <button
@@ -461,13 +440,15 @@ function ServiceDetails({ service }) {
             onClick={viewProfessionals}
             className={`
               ${FOCUS}
-              flex min-h-[44px] items-center
-              justify-center gap-2.5 rounded-xl
-              border border-line bg-surface
-              text-sm font-semibold text-ink
+              inline-flex min-h-[46px]
+              items-center justify-center gap-2.5
+              rounded-xl border border-line
+              bg-surface px-5 py-3 text-sm
+              font-semibold text-ink
               transition-colors duration-200
-              hover:border-brand-accent hover:bg-brand-soft
-              hover:text-brand motion-reduce:transition-none
+              hover:border-brand hover:bg-brand-soft
+              hover:text-brand-text
+              motion-reduce:transition-none
             `}
           >
             <BrandIcon name="user" size={18} />
@@ -476,7 +457,7 @@ function ServiceDetails({ service }) {
         </div>
 
         <p className="text-center text-xs leading-5 text-muted">
-          Demo booking with Razorpay Test Mode. No real payment charges.
+          Booking payments use Razorpay Test Mode. No real money is charged.
         </p>
       </article>
     </div>
@@ -507,13 +488,13 @@ function EligibleProfessionals({ serviceId }) {
           attempt: loadAttempt,
           ...data,
         });
-      } catch (err) {
+      } catch (error) {
         if (controller.signal.aborted) return;
 
         setResult({
           attempt: loadAttempt,
           error:
-            getErrorInfo(err).message ||
+            getErrorInfo(error).message ||
             "Unable to load professionals for this treatment.",
         });
       }
@@ -528,27 +509,41 @@ function EligibleProfessionals({ serviceId }) {
     <section
       id="treatment-professionals"
       aria-labelledby="treatment-professionals-title"
-      className="flex scroll-mt-28 flex-col gap-5 border-t border-line pt-8"
+      className="
+        flex scroll-mt-28 flex-col gap-5
+        border-t border-line pt-9 sm:pt-10
+      "
     >
       <header
         className="
-          flex flex-col gap-4
-          sm:flex-row sm:items-end sm:justify-between
+          flex flex-wrap items-end
+          justify-between gap-5
         "
       >
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
+          <span
+            className="
+              text-[11px] font-bold uppercase
+              tracking-eyebrow text-brand-text
+            "
+          >
+            THE PEOPLE BEHIND THE SERVICE
+          </span>
+
           <h2
             id="treatment-professionals-title"
             className="
               font-display !text-2xl
-              !font-extrabold !tracking-tight text-ink
+              !font-extrabold !tracking-tight
+              !text-ink sm:!text-3xl
             "
           >
-            Professionals for this treatment
+            Meet your professionals
+            <span className="text-brand">.</span>
           </h2>
 
-          <p className="text-sm leading-6 text-muted">
-            Get to know the salon professionals who offer this service.
+          <p className="max-w-xl text-sm leading-7 text-muted">
+            Get to know the salon professionals who offer this treatment.
           </p>
         </div>
 
@@ -556,30 +551,43 @@ function EligibleProfessionals({ serviceId }) {
           to="/staff"
           className={`
             ${FOCUS}
-            inline-flex min-h-[44px] shrink-0 items-center
-            justify-center gap-2 rounded-xl border border-line
+            inline-flex min-h-[44px]
+            items-center justify-center gap-2
+            rounded-xl border border-line
             bg-surface px-4 py-2.5
-            text-sm font-semibold !text-brand
-            transition-colors duration-200
-            hover:border-brand-accent hover:bg-brand-soft
+            text-sm font-semibold !text-ink
+            hover:border-brand hover:bg-brand-soft
+            hover:!text-brand-text
           `}
         >
-          View all professionals
+          All professionals
           <BrandIcon name="arrow" size={17} />
         </Link>
       </header>
 
       {!loading && !error && (
-        <p role="status" className="text-sm text-muted">
-          {professionals.length}{" "}
-          {professionals.length === 1 ? "professional" : "professionals"} found
-        </p>
-      )}
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className="
+              inline-flex items-center gap-2
+              rounded-full border border-line
+              bg-surface px-3 py-2
+              text-xs font-medium text-muted
+            "
+          >
+            <BrandIcon name="user" size={15} className="text-brand-text" />
+            {professionals.length}{" "}
+            {professionals.length === 1 ? "professional" : "professionals"}{" "}
+            found
+          </span>
 
-      {!loading && !error && result.partial && (
-        <p className="text-xs leading-5 text-muted">
-          Results are based on the currently loaded staff records.
-        </p>
+          {result.partial && (
+            <p className="text-xs leading-5 text-muted">
+              Results reflect the staff records returned by the current API
+              request.
+            </p>
+          )}
+        </div>
       )}
 
       <div aria-busy={loading}>
@@ -645,10 +653,10 @@ export default function ServiceDetailsPage() {
           key: requestKey,
           service: data,
         });
-      } catch (err) {
+      } catch (error) {
         if (controller.signal.aborted) return;
 
-        const info = getErrorInfo(err);
+        const info = getErrorInfo(error);
 
         setResult({
           key: requestKey,
@@ -668,26 +676,38 @@ export default function ServiceDetailsPage() {
   return (
     <section
       aria-label="Treatment details"
-      className="bl-container min-h-[70vh] pb-16 pt-8 sm:pt-10"
+      className="
+        bl-container min-h-[70vh]
+        pb-14 pt-7 sm:pb-20 sm:pt-10
+      "
     >
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
-        className="mb-7 flex flex-wrap items-center gap-2 text-xs text-muted"
+        className="
+          mb-7 flex min-w-0 flex-wrap
+          items-center gap-2 text-xs text-muted
+        "
       >
-        <Link to="/" className={`${FOCUS} rounded-sm hover:text-brand`}>
+        <Link to="/" className={`${FOCUS} rounded-md hover:text-brand-text`}>
           Home
         </Link>
 
         <BrandIcon name="chevron" size={14} />
 
-        <Link to="/services" className={`${FOCUS} rounded-sm hover:text-brand`}>
+        <Link
+          to="/services"
+          className={`${FOCUS} rounded-md hover:text-brand-text`}
+        >
           Treatments
         </Link>
 
         <BrandIcon name="chevron" size={14} />
 
-        <span aria-current="page" className="font-semibold text-ink">
+        <span
+          aria-current="page"
+          className="min-w-0 break-words font-semibold text-ink"
+        >
           {service?.name || "Treatment details"}
         </span>
       </nav>
@@ -696,18 +716,16 @@ export default function ServiceDetailsPage() {
         to="/services"
         className={`
           ${FOCUS}
-          mb-7 inline-flex min-h-[40px]
-          items-center gap-2.5 rounded-xl
-          border border-line bg-surface px-4 py-2
-          text-sm font-semibold text-ink
-          transition-colors duration-200
-          hover:border-brand-accent
-          hover:bg-brand-soft hover:text-brand
+          mb-7 inline-flex min-h-[44px]
+          items-center gap-2 rounded-xl
+          border border-line bg-surface
+          px-4 py-2.5 text-sm
+          font-semibold !text-ink
+          hover:border-brand hover:bg-brand-soft
+          hover:!text-brand-text
         `}
       >
-        <span className="rotate-180">
-          <BrandIcon name="arrow" size={16} />
-        </span>
+        <BrandIcon name="arrow" size={17} className="rotate-180" />
         All treatments
       </Link>
 

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { getServices, getServiceCategories } from "../../api/service.api";
-
 import { getErrorInfo } from "../../api/client.api";
+
 import BrandIcon from "../../components/brand/BrandIcon";
+import Button from "../../components/shared/Button";
 
 import {
   TreatmentCard,
@@ -26,17 +27,7 @@ const SORT_OPTIONS = [
 const FOCUS = `
   focus-visible:outline-none focus-visible:ring-2
   focus-visible:ring-brand focus-visible:ring-offset-2
-`;
-
-const PAGE_BUTTON = `
-  ${FOCUS}
-  inline-flex min-h-[44px] items-center justify-center
-  gap-2 rounded-xl border border-line bg-surface
-  px-4 py-2.5 text-sm font-semibold text-ink
-  transition-colors duration-200
-  hover:border-brand-accent hover:bg-brand-soft hover:text-brand
-  disabled:cursor-not-allowed disabled:opacity-40
-  motion-reduce:transition-none
+  focus-visible:ring-offset-surface
 `;
 
 function parseInteger(value) {
@@ -51,6 +42,298 @@ function parseInteger(value) {
   const number = Number(value);
 
   return Number.isSafeInteger(number) && number >= 0 ? number : null;
+}
+
+function RefreshIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 11a8 8 0 1 0-2 6" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  );
+}
+
+function PageHeader() {
+  return (
+    <header className="mb-8 flex flex-col gap-4 sm:mb-10">
+      <span
+        className="
+          text-[11px] font-bold uppercase
+          tracking-eyebrow text-brand-text
+        "
+      >
+        DISCOVER BLISSORA
+      </span>
+
+      <h1
+        id="services-title"
+        className="
+          max-w-3xl font-display
+          !text-3xl !font-extrabold
+          !leading-tight !tracking-headline !text-ink
+          sm:!text-4xl lg:!text-5xl
+        "
+      >
+        Explore our treatments
+        <span className="text-brand">.</span>
+      </h1>
+
+      <p className="max-w-2xl text-sm leading-7 text-muted sm:text-base">
+        From a quick refresh to a little extra self-care, explore our salon
+        treatments and find the perfect service for you.
+      </p>
+
+      <div className="mt-2 flex flex-wrap gap-3">
+        <span
+          className="
+            inline-flex items-center gap-2 rounded-full
+            border border-line bg-surface
+            px-3.5 py-2 text-xs font-medium text-muted
+          "
+        >
+          <BrandIcon name="scissors" size={15} className="text-brand-text" />
+          Salon treatments
+        </span>
+
+        <span
+          className="
+            inline-flex items-center gap-2 rounded-full
+            border border-line bg-surface
+            px-3.5 py-2 text-xs font-medium text-muted
+          "
+        >
+          <BrandIcon name="calendar" size={15} className="text-brand-text" />
+          Book at your convenience
+        </span>
+      </div>
+    </header>
+  );
+}
+
+function CatalogFilters({
+  category,
+  categories,
+  categoriesLoading,
+  categoriesError,
+  sort,
+  hasFilters,
+  onChange,
+  onClear,
+  onRetry,
+}) {
+  return (
+    <section
+      aria-label="Treatment filters"
+      className="
+        mb-7 flex min-w-0 flex-col gap-5
+        rounded-panel border border-line
+        bg-surface p-5 shadow-card sm:p-6
+      "
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span
+            className="
+              flex h-11 w-11 shrink-0 items-center
+              justify-center rounded-xl
+              bg-brand-soft text-brand-text
+            "
+          >
+            <BrandIcon name="grid" size={21} />
+          </span>
+
+          <div className="flex flex-col gap-1">
+            <h2 className="font-display !text-lg !font-extrabold !text-ink">
+              Find your treatment
+            </h2>
+
+            <p className="text-xs leading-6 text-muted">
+              Filter by category and sort by your preferences.
+            </p>
+          </div>
+        </div>
+
+        {hasFilters && (
+          <Button size="sm" variant="ghost" onClick={onClear}>
+            <BrandIcon name="close" size={15} />
+            Clear filters
+          </Button>
+        )}
+      </div>
+
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="min-w-0">
+          <p className="mb-3 text-xs font-semibold text-ink">
+            Treatment category
+          </p>
+
+          <div
+            role="group"
+            aria-label="Filter treatments by category"
+            className="flex flex-wrap gap-2"
+          >
+            {["", ...categories].map((name) => {
+              const active = category === name;
+
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChange({ category: name })}
+                  className={`
+                    ${FOCUS}
+                    inline-flex min-h-[40px] items-center
+                    justify-center gap-1.5 rounded-full
+                    border px-4 py-2 text-xs font-semibold
+                    transition-colors duration-200
+                    motion-reduce:transition-none
+                    ${
+                      active
+                        ? "border-brand bg-brand text-brand-on"
+                        : `
+                          border-line bg-surface text-muted
+                          hover:border-brand hover:bg-brand-soft
+                          hover:text-brand-text
+                        `
+                    }
+                  `}
+                >
+                  {active && <BrandIcon name="check" size={14} />}
+                  {name || "All treatments"}
+                </button>
+              );
+            })}
+
+            {categoriesLoading &&
+              [0, 1, 2].map((index) => (
+                <span
+                  key={index}
+                  aria-hidden="true"
+                  className="
+                    h-10 w-24 animate-pulse rounded-full
+                    bg-secondary motion-reduce:animate-none
+                  "
+                />
+              ))}
+          </div>
+
+          {categoriesError && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <p className="text-xs text-muted">
+                Additional categories could not be loaded.
+              </p>
+
+              <button
+                type="button"
+                onClick={onRetry}
+                className={`
+                  ${FOCUS}
+                  rounded-md text-xs font-semibold text-brand-text
+                  hover:underline
+                `}
+              >
+                Try again
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <label
+            htmlFor="service-sort"
+            className="mb-3 block text-xs font-semibold text-ink"
+          >
+            Sort treatments
+          </label>
+
+          <div className="relative">
+            <select
+              id="service-sort"
+              value={sort}
+              onChange={(event) => onChange({ sort: event.target.value })}
+              className={`
+                ${FOCUS}
+                min-h-[46px] w-full cursor-pointer
+                appearance-none rounded-xl
+                border border-line bg-canvas
+                py-3 pl-4 pr-11 text-sm
+                font-medium text-ink
+                hover:border-brand
+              `}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+
+            <BrandIcon
+              name="down"
+              size={17}
+              className="
+                pointer-events-none absolute right-4
+                top-1/2 -translate-y-1/2 text-muted
+              "
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function CatalogPagination({ pagination, onPageChange }) {
+  if (!pagination || pagination.totalPages <= 1) {
+    return null;
+  }
+
+  return (
+    <nav
+      aria-label="Treatment pagination"
+      className="
+        mt-9 flex flex-wrap items-center justify-between
+        gap-3 rounded-panel border border-line
+        bg-surface p-4 shadow-card sm:px-5
+      "
+    >
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={pagination.page <= 1}
+        onClick={() => onPageChange(pagination.page - 1)}
+      >
+        <BrandIcon name="arrow" size={16} className="rotate-180" />
+        Previous
+      </Button>
+
+      <span className="text-xs font-medium text-muted">
+        Page <strong className="font-bold text-ink">{pagination.page}</strong>{" "}
+        of {pagination.totalPages}
+      </span>
+
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={pagination.page >= pagination.totalPages}
+        onClick={() => onPageChange(pagination.page + 1)}
+      >
+        Next
+        <BrandIcon name="arrow" size={16} />
+      </Button>
+    </nav>
+  );
 }
 
 export default function ServicePage() {
@@ -80,7 +363,6 @@ export default function ServicePage() {
 
   const loading = !currentResult;
   const error = currentResult?.error;
-
   const services = currentResult?.services || [];
   const pagination = currentResult?.pagination;
 
@@ -93,7 +375,6 @@ export default function ServicePage() {
 
   const hasFilters = Boolean(category || sort !== "name");
 
-  // Fetch live categories.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -117,13 +398,13 @@ export default function ServicePage() {
             (name) => typeof name === "string" && name.trim(),
           ),
         });
-      } catch (err) {
+      } catch (error) {
         if (controller.signal.aborted) return;
 
         setCategoryResult({
           attempt: loadAttempt,
           categories: [],
-          error: getErrorInfo(err).message,
+          error: getErrorInfo(error).message,
         });
       }
     }
@@ -133,8 +414,6 @@ export default function ServicePage() {
     return () => controller.abort();
   }, [loadAttempt]);
 
-  // Fetch services using the same API response contract
-  // as the working TreatmentExplorer component.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -154,16 +433,10 @@ export default function ServicePage() {
 
         const totalPages = parseInteger(data?.pagination?.totalPages);
 
-        // Only require the fields needed to display the catalog.
         if (!Array.isArray(data?.services) || totalPages === null) {
-          console.error("Unexpected services response:", data);
-
-          setResult({
-            key: requestKey,
-            error: "The server returned an unexpected catalog response.",
-          });
-
-          return;
+          throw new Error(
+            "The server returned an unexpected catalog response.",
+          );
         }
 
         setResult({
@@ -176,15 +449,13 @@ export default function ServicePage() {
             limit: parseInteger(data.pagination.limit) || PAGE_SIZE,
           },
         });
-      } catch (err) {
+      } catch (error) {
         if (controller.signal.aborted) return;
-
-        console.error("Unable to load services:", err);
 
         setResult({
           key: requestKey,
           error:
-            getErrorInfo(err).message ||
+            getErrorInfo(error).message ||
             "Unable to load treatments. Please try again.",
         });
       }
@@ -202,17 +473,9 @@ export default function ServicePage() {
   } = {}) {
     const params = new URLSearchParams();
 
-    if (nextCategory) {
-      params.set("category", nextCategory);
-    }
-
-    if (nextSort !== "name") {
-      params.set("sort", nextSort);
-    }
-
-    if (nextPage > 1) {
-      params.set("page", String(nextPage));
-    }
+    if (nextCategory) params.set("category", nextCategory);
+    if (nextSort !== "name") params.set("sort", nextSort);
+    if (nextPage > 1) params.set("page", String(nextPage));
 
     setSearchParams(params);
   }
@@ -245,14 +508,16 @@ export default function ServicePage() {
   return (
     <section
       aria-labelledby="services-title"
-      className="bl-container min-h-[70vh] pb-16 pt-8 sm:pt-10"
+      className="
+        bl-container min-h-[70vh]
+        pb-14 pt-7 sm:pb-20 sm:pt-10
+      "
     >
-      {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
         className="mb-7 flex items-center gap-2 text-xs text-muted"
       >
-        <Link to="/" className={`${FOCUS} rounded-sm hover:text-brand`}>
+        <Link to="/" className={`${FOCUS} rounded-md hover:text-brand-text`}>
           Home
         </Link>
 
@@ -263,183 +528,56 @@ export default function ServicePage() {
         </span>
       </nav>
 
-      {/* Page heading */}
-      <header className="mb-8">
-        <h1
-          id="services-title"
-          className="
-            font-display text-3xl font-extrabold
-            tracking-headline text-ink sm:text-4xl
-          "
-        >
-          Explore our treatments
-        </h1>
+      <PageHeader />
 
-        <p className="mt-3 max-w-xl text-sm leading-7 text-muted">
-          Discover our salon services, compare prices and find the right
-          treatment for your next visit.
-        </p>
-      </header>
+      <CatalogFilters
+        category={category}
+        categories={categoryNames}
+        categoriesLoading={!currentCategories}
+        categoriesError={currentCategories?.error}
+        sort={sort}
+        hasFilters={hasFilters}
+        onChange={updateFilters}
+        onClear={clearFilters}
+        onRetry={retry}
+      />
 
-      {/* Catalog filters */}
-      <div
-        className="
-          mb-7 rounded-[18px] border border-line
-          bg-surface p-4 shadow-soft sm:p-5
-        "
-      >
+      <div ref={resultsRef} className="scroll-mt-28" aria-busy={loading}>
         <div
           className="
-            flex flex-col gap-5
-            xl:flex-row xl:items-start xl:justify-between
+            mb-5 flex flex-wrap items-center
+            justify-between gap-3
           "
         >
-          {/* Category filters */}
-          <div className="min-w-0 flex-1">
-            <p className="mb-3 text-xs font-semibold text-ink">
-              Treatment category
+          <div className="flex items-center gap-2">
+            <BrandIcon name="grid" size={18} className="text-brand-text" />
+
+            <p role="status" aria-live="polite" className="text-sm text-muted">
+              {loading
+                ? "Loading treatments..."
+                : error
+                  ? "Treatments are currently unavailable."
+                  : pagination.total !== null
+                    ? `${pagination.total} ${
+                        pagination.total === 1 ? "treatment" : "treatments"
+                      } found`
+                    : `${services.length} ${
+                        services.length === 1 ? "treatment" : "treatments"
+                      } on this page`}
             </p>
-
-            <div
-              role="group"
-              aria-label="Filter treatments by category"
-              className="flex flex-wrap gap-2"
-            >
-              {["", ...categoryNames].map((name) => {
-                const active = category === name;
-
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => updateFilters({ category: name })}
-                    className={[
-                      FOCUS,
-                      "min-h-[42px] rounded-full border px-4 py-2",
-                      "text-sm font-medium transition-colors",
-                      "motion-reduce:transition-none",
-                      active
-                        ? "border-brand bg-brand text-white"
-                        : "border-line bg-surface text-muted hover:border-brand-accent hover:bg-brand-soft hover:text-brand",
-                    ].join(" ")}
-                  >
-                    {name || "All treatments"}
-                  </button>
-                );
-              })}
-
-              {!currentCategories &&
-                [0, 1, 2].map((index) => (
-                  <div
-                    key={index}
-                    aria-hidden="true"
-                    className="
-                      h-[42px] w-24 animate-pulse
-                      rounded-full bg-brand-soft
-                      motion-reduce:animate-none
-                    "
-                  />
-                ))}
-            </div>
-
-            {currentCategories?.error && (
-              <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">
-                <span>Categories could not be loaded.</span>
-
-                <button
-                  type="button"
-                  onClick={retry}
-                  className="font-semibold text-brand hover:underline"
-                >
-                  Try again
-                </button>
-              </div>
-            )}
           </div>
 
-          {/* Sorting */}
-          <div className="w-full shrink-0 sm:w-[240px]">
-            <label
-              htmlFor="service-sort"
-              className="mb-3 block text-xs font-semibold text-ink"
+          {!loading && !error && (
+            <span
+              className="
+                rounded-full border border-line
+                bg-surface px-3 py-1.5
+                text-xs font-medium text-muted
+              "
             >
-              Sort by
-            </label>
-
-            <div className="relative">
-              <select
-                id="service-sort"
-                value={sort}
-                onChange={(event) =>
-                  updateFilters({ sort: event.target.value })
-                }
-                className={`
-                  ${FOCUS}
-                  min-h-[44px] w-full cursor-pointer
-                  appearance-none rounded-xl
-                  border border-line bg-surface
-                  py-2.5 pl-4 pr-10
-                  text-sm font-medium text-ink
-                  transition-colors hover:border-brand-accent
-                `}
-              >
-                {SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-
-              <span
-                aria-hidden="true"
-                className="
-                  pointer-events-none absolute
-                  inset-y-0 right-3 flex items-center text-muted
-                "
-              >
-                <BrandIcon name="down" size={17} />
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {hasFilters && (
-          <div className="mt-4 flex justify-end border-t border-line pt-4">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className={`
-                ${FOCUS}
-                inline-flex items-center gap-2
-                rounded-lg px-3 py-2
-                text-xs font-semibold text-brand
-                hover:bg-brand-soft
-              `}
-            >
-              <BrandIcon name="close" size={14} />
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Catalog results */}
-      <div ref={resultsRef} className="scroll-mt-28" aria-busy={loading}>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <p role="status" aria-live="polite" className="text-sm text-muted">
-            {loading
-              ? "Loading treatments…"
-              : error
-                ? "Treatments are currently unavailable."
-                : pagination.total !== null
-                  ? `${pagination.total} ${
-                      pagination.total === 1 ? "treatment" : "treatments"
-                    } found`
-                  : `${services.length} ${
-                      services.length === 1 ? "treatment" : "treatments"
-                    } on this page`}
-          </p>
+              Page {pagination.page}
+            </span>
+          )}
         </div>
 
         {loading ? (
@@ -476,54 +614,28 @@ export default function ServicePage() {
         )}
       </div>
 
-      {/* Pagination */}
-      {!loading && !error && pagination?.totalPages > 1 && (
-        <nav
-          aria-label="Treatment pagination"
-          className="
-              mt-10 flex flex-wrap items-center
-              justify-between gap-4 rounded-[18px]
-              border border-line bg-surface p-4 sm:px-5
-            "
-        >
-          <button
-            type="button"
-            disabled={pagination.page <= 1}
-            onClick={() => changePage(pagination.page - 1)}
-            className={PAGE_BUTTON}
-          >
-            <span className="rotate-180">
-              <BrandIcon name="arrow" size={17} />
-            </span>
-            Previous
-          </button>
-
-          <div className="flex items-center gap-2 text-sm font-medium text-muted">
-            Page
-            <span
-              aria-current="page"
-              className="
-                  inline-flex h-9 min-w-9 items-center
-                  justify-center rounded-lg bg-brand-soft
-                  px-2 font-bold text-brand
-                "
-            >
-              {pagination.page}
-            </span>
-            of {pagination.totalPages}
-          </div>
-
-          <button
-            type="button"
-            disabled={pagination.page >= pagination.totalPages}
-            onClick={() => changePage(pagination.page + 1)}
-            className={PAGE_BUTTON}
-          >
-            Next
-            <BrandIcon name="arrow" size={17} />
-          </button>
-        </nav>
+      {!loading && !error && (
+        <CatalogPagination pagination={pagination} onPageChange={changePage} />
       )}
+
+      <aside
+        className="
+          mt-10 flex items-start gap-3
+          rounded-panel border border-line
+          bg-surface p-5
+        "
+      >
+        <BrandIcon
+          name="shield"
+          size={20}
+          className="mt-0.5 shrink-0 text-brand-text"
+        />
+
+        <p className="text-xs leading-6 text-muted">
+          Blissora is a salon booking demonstration. Appointment payments use
+          Razorpay Test Mode, and no real money is charged.
+        </p>
+      </aside>
     </section>
   );
 }

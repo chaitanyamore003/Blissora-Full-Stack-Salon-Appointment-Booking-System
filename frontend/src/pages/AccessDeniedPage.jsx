@@ -3,33 +3,41 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getRoleHome } from "../routes/rolePaths";
 
+import BrandIcon from "../components/brand/BrandIcon";
+
 const ROLE_ACTION_LABELS = {
   CUSTOMER: "My account",
   STAFF: "Staff dashboard",
   ADMIN: "Admin dashboard",
 };
 
-const PRIMARY_BUTTON = `
-  inline-flex min-h-12 items-center justify-center
-  gap-2 rounded-xl bg-brand px-6 py-3
-  text-sm font-semibold !text-white
-  transition-colors hover:bg-brand-hover
+const FOCUS = `
   focus-visible:outline-none
   focus-visible:ring-2 focus-visible:ring-brand
-  focus-visible:ring-offset-2
+  focus-visible:ring-offset-2 focus-visible:ring-offset-surface
+`;
+
+const BUTTON_BASE = `
+  ${FOCUS}
+  inline-flex min-h-[48px] items-center justify-center
+  gap-2 rounded-xl px-5 py-3
+  text-sm font-semibold
+  transition-colors duration-200
   motion-reduce:transition-none
 `;
 
+const PRIMARY_BUTTON = `
+  ${BUTTON_BASE}
+  group border border-transparent
+  bg-brand !text-brand-on
+  hover:bg-brand-hover
+`;
+
 const SECONDARY_BUTTON = `
-  inline-flex min-h-12 items-center justify-center
-  rounded-xl border border-line bg-surface
-  px-6 py-3 text-sm font-semibold !text-ink
-  transition-colors hover:border-brand-accent
-  hover:bg-brand-soft hover:!text-brand
-  focus-visible:outline-none
-  focus-visible:ring-2 focus-visible:ring-brand
-  focus-visible:ring-offset-2
-  motion-reduce:transition-none
+  ${BUTTON_BASE}
+  border border-line bg-surface !text-ink
+  hover:border-brand-accent
+  hover:bg-brand-soft hover:!text-brand-text
 `;
 
 export default function AccessDeniedPage() {
@@ -45,107 +53,108 @@ export default function AccessDeniedPage() {
     <section
       aria-labelledby="access-denied-title"
       className="
-        flex min-h-[65vh] items-center
-        justify-center bg-canvas
-        px-4 py-16 sm:px-6 sm:py-24
+        flex min-h-[65vh] w-full min-w-0
+        items-center justify-center
+        bg-canvas px-4 py-10
+        font-sans text-ink
+        sm:px-6 sm:py-16
       "
     >
-      <div className="w-full max-w-lg text-center">
-        {/* Security icon */}
-        <div
-          className="
-            mx-auto flex h-20 w-20
-            items-center justify-center
-            rounded-3xl border border-brand-accent/30
-            bg-brand-soft text-brand
-          "
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-9 w-9"
+      <div
+        className="
+          w-full max-w-xl rounded-panel
+          border border-line bg-surface
+          px-5 py-8 text-center shadow-card
+          sm:px-10 sm:py-10
+        "
+      >
+        {/* Access status */}
+        <header className="flex flex-col items-center">
+          <span
             aria-hidden="true"
-            focusable="false"
+            className="
+              flex h-16 w-16 items-center justify-center
+              rounded-2xl border border-brand-accent/20
+              bg-brand-soft text-brand-text
+            "
           >
-            <path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Z" />
+            <BrandIcon name="lock" size={28} />
+          </span>
 
-            <rect x="9" y="11" width="6" height="5" rx="1" />
+          <span
+            className="
+              mt-6 inline-flex items-center gap-2
+              rounded-full border border-line
+              bg-canvas px-3 py-1.5
+              text-xs font-semibold text-muted
+            "
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-brand"
+            />
+            403 · Restricted access
+          </span>
 
-            <path d="M10 11V9a2 2 0 0 1 4 0v2" />
-          </svg>
-        </div>
+          <h1
+            id="access-denied-title"
+            className="
+              mt-4 font-display !text-3xl
+              !font-extrabold !leading-tight
+              !tracking-headline !text-ink
+              sm:!text-4xl
+            "
+          >
+            Access denied.
+          </h1>
 
-        {/* Error information */}
-        <p
+          <p
+            className="
+              mt-4 max-w-md
+              text-sm leading-7 text-muted
+            "
+          >
+            {user
+              ? "Your account does not have permission to open this page. Continue to your workspace or return to the home page."
+              : "Sign in with an account that has permission to access this section."}
+          </p>
+        </header>
+
+        {/* Role-aware navigation */}
+        <nav
+          aria-label="Access recovery options"
           className="
-            mt-8 text-xs font-semibold uppercase
-            tracking-eyebrow text-brand
-          "
-        >
-          Error 403 · Restricted access
-        </p>
-
-        <h1
-          id="access-denied-title"
-          className="
-            mt-3 font-display text-4xl
-            font-bold tracking-headline
-            text-ink sm:text-5xl
-          "
-        >
-          Access denied.
-        </h1>
-
-        <p
-          className="
-            mx-auto mt-5 max-w-md
-            text-sm leading-7 text-muted
-            sm:text-base
-          "
-        >
-          {user
-            ? "Your account does not have permission to access this section. Return to your authorized workspace or continue exploring Blissora."
-            : "This section requires an authorized account. Please sign in to continue."}
-        </p>
-
-        {/* Role-aware navigation actions */}
-        <div
-          className="
-            mt-8 flex flex-col justify-center
-            gap-3 sm:flex-row
+            mt-7 grid gap-3
+            sm:grid-cols-2
           "
         >
           <Link to={destination} className={PRIMARY_BUTTON}>
             {actionLabel}
 
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4"
-              aria-hidden="true"
-            >
-              <path d="M4.5 12h15m-6-6 6 6-6 6" />
-            </svg>
+            <BrandIcon
+              name="arrow"
+              size={18}
+              className="
+                shrink-0 transition-transform duration-200
+                group-hover:translate-x-0.5
+                motion-reduce:transform-none
+                motion-reduce:transition-none
+              "
+            />
           </Link>
 
           <Link to="/" className={SECONDARY_BUTTON}>
+            <BrandIcon name="home" size={17} />
             Back to home
           </Link>
-        </div>
+        </nav>
 
-        <div className="mx-auto mt-10 h-px w-16 bg-line" />
-
-        <p className="mt-5 text-xs leading-6 text-muted">
-          Access is determined by your account permissions.
-        </p>
+        {/* Account permissions */}
+        <footer className="mt-7 border-t border-line pt-5">
+          <p className="text-xs leading-6 text-muted">
+            Access is based on the permissions assigned to your account.
+          </p>
+        </footer>
       </div>
     </section>
   );

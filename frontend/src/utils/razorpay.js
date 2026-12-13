@@ -1,13 +1,146 @@
 import { getReservationExpiry } from "./booking";
 
 const CHECKOUT_URL = "https://checkout.razorpay.com/v1/checkout.js";
-
 const SCRIPT_TIMEOUT_MS = 15000;
 
+const LOGO_URL = `${import.meta.env.BASE_URL || "/"}Blissora_Logo_full.png`;
+const LOGO_TIMEOUT_MS = 4000;
+
+const DEFAULT_BRAND_COLOR = "#FF0049";
+const APP_BLUR_PX = 6;
+
 let scriptPromise = null;
+let logoPromise = null;
 let checkoutInProgress = false;
 
-// Load the official Razorpay script only when required.
+// ---------------------------------------------------------------------------
+// Checkout logo
+// ---------------------------------------------------------------------------
+
+// Load the existing public logo once and convert it into a data URL.
+// Logo loading is optional: a missing image must not prevent checkout.
+function loadCheckoutLogo() {
+  if (logoPromise) {
+    return logoPromise;
+  }
+
+  logoPromise = (async () => {
+    const controller = new AbortController();
+
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+    }, LOGO_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(LOGO_URL, {
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        return undefined;
+      }
+
+      const blob = await response.blob();
+
+      // Also reject a SPA fallback returning index.html for a missing asset.
+      if (!blob.size || !blob.type.startsWith("image/")) {
+        return undefined;
+      }
+
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+          resolve(
+            typeof reader.result === "string" ? reader.result : undefined,
+          );
+        };
+
+        reader.onerror = () => {
+          reject(
+            reader.error || new Error("Unable to read the checkout logo."),
+          );
+        };
+
+        reader.onabort = () => {
+          reject(new Error("Checkout logo loading was cancelled."));
+        };
+
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      // Razorpay can use its default branding if the logo is unavailable.
+      return undefined;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  })();
+
+  return logoPromise;
+}
+
+// ---------------------------------------------------------------------------
+// Checkout appearance
+// ---------------------------------------------------------------------------
+
+function getRazorpayTheme() {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return {
+      color: DEFAULT_BRAND_COLOR,
+    };
+  }
+
+  const styles = window.getComputedStyle(document.documentElement);
+  const brandColor = styles.getPropertyValue("--theme-brand").trim();
+
+  return {
+    color: /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(brandColor)
+      ? brandColor
+      : DEFAULT_BRAND_COLOR,
+
+    // Leave backdrop_color unset so Razorpay uses its own backdrop.
+  };
+}
+
+// Blur only the React app while the external checkout is open.
+function blurApplicationForCheckout() {
+  const app = document.getElementById("root");
+
+  if (!app) {
+    return () => {};
+  }
+
+  const previousFilter = app.style.getPropertyValue("filter");
+  const previousPriority = app.style.getPropertyPriority("filter");
+
+  const existingFilter = window.getComputedStyle(app).filter;
+
+  const checkoutFilter =
+    existingFilter && existingFilter !== "none"
+      ? `${existingFilter} blur(${APP_BLUR_PX}px)`
+      : `blur(${APP_BLUR_PX}px)`;
+
+  let restored = false;
+
+  app.style.setProperty("filter", checkoutFilter, previousPriority);
+
+  return () => {
+    if (restored) return;
+
+    restored = true;
+
+    if (previousFilter) {
+      app.style.setProperty("filter", previousFilter, previousPriority);
+    } else {
+      app.style.removeProperty("filter");
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Razorpay script loading
+// ---------------------------------------------------------------------------
+
 export function loadRazorpay() {
   if (typeof window.Razorpay === "function") {
     return Promise.resolve(window.Razorpay);
@@ -66,7 +199,10 @@ export function loadRazorpay() {
   return scriptPromise;
 }
 
-// Validate payment information received from the backend.
+// ---------------------------------------------------------------------------
+// Payment validation
+// ---------------------------------------------------------------------------
+
 function validatePayment(appointment) {
   const payment = appointment?.payment;
 
@@ -99,7 +235,6 @@ function validatePayment(appointment) {
   return payment;
 }
 
-// Calculate the remaining reservation time in seconds.
 function getCheckoutTimeout(appointment) {
   const expiry = getReservationExpiry(appointment);
 
@@ -118,7 +253,6 @@ function getCheckoutTimeout(appointment) {
   return remainingSeconds;
 }
 
-// Validate the successful checkout callback.
 function validateCheckoutResponse(response, expectedOrderId) {
   const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
     response ?? {};
@@ -147,7 +281,10 @@ function validateCheckoutResponse(response, expectedOrderId) {
   };
 }
 
-// Open checkout using an existing appointment reservation.
+// ---------------------------------------------------------------------------
+// Checkout
+// ---------------------------------------------------------------------------
+
 export async function openRazorpayCheckout(appointment, customer = {}) {
   if (checkoutInProgress) {
     throw new Error("A payment checkout is already in progress.");
@@ -160,10 +297,16 @@ export async function openRazorpayCheckout(appointment, customer = {}) {
 
   checkoutInProgress = true;
 
-  try {
-    const Razorpay = await loadRazorpay();
+  let restoreApplication = () => {};
 
-    // Recheck expiry after loading the external script.
+  try {
+    // Load the SDK and optional logo together.
+    const [Razorpay, logo] = await Promise.all([
+      loadRazorpay(),
+      loadCheckoutLogo(),
+    ]);
+
+    // Recheck expiry after both resources have finished loading.
     const timeout = getCheckoutTimeout(appointment);
 
     return await new Promise((resolve, reject) => {
@@ -192,6 +335,9 @@ export async function openRazorpayCheckout(appointment, customer = {}) {
 
         name: "Blissora",
 
+        // Display the existing Blissora logo in the checkout header.
+        ...(logo ? { image: logo } : {}),
+
         description: appointment.serviceName || "Salon appointment",
 
         prefill: {
@@ -200,16 +346,14 @@ export async function openRazorpayCheckout(appointment, customer = {}) {
           contact: customer?.phone || "",
         },
 
-        theme: {
-          color: "#51366D",
-        },
+        theme: getRazorpayTheme(),
 
         remember_customer: false,
 
         // Limit checkout to the remaining reservation time.
         timeout,
 
-        // Retry through our booking page using the same order.
+        // Retry through the booking page using the existing order.
         retry: {
           enabled: false,
         },
@@ -223,8 +367,7 @@ export async function openRazorpayCheckout(appointment, customer = {}) {
               payment.razorpayOrderId,
             );
 
-            // A successful checkout response still requires
-            // verification by our backend.
+            // Backend verification is still required.
             finish({
               status: "submitted",
               paymentResponse,
@@ -280,7 +423,11 @@ export async function openRazorpayCheckout(appointment, customer = {}) {
           paymentFailure =
             response?.error?.description ||
             "Payment could not be completed. Please try again.";
+
+          // Keep the background blurred until checkout is dismissed.
         });
+
+        restoreApplication = blurApplicationForCheckout();
 
         checkout.open();
       } catch (error) {
@@ -288,6 +435,10 @@ export async function openRazorpayCheckout(appointment, customer = {}) {
       }
     });
   } finally {
-    checkoutInProgress = false;
+    try {
+      restoreApplication();
+    } finally {
+      checkoutInProgress = false;
+    }
   }
 }

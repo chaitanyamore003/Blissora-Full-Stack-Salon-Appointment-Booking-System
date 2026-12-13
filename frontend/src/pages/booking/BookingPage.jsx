@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
+
 import { getServices } from "../../api/service.api";
 import { getAvailability } from "../../api/availability.api";
 
@@ -17,6 +18,7 @@ import {
 } from "../../api/appointment.api";
 
 import { getErrorInfo } from "../../api/client.api";
+
 import { openRazorpayCheckout } from "../../utils/razorpay";
 
 import {
@@ -35,25 +37,46 @@ import {
 import BrandIcon from "../../components/brand/BrandIcon";
 
 const FOCUS = `
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-brand focus-visible:ring-offset-2
+  focus-visible:outline-none
+  focus-visible:ring-2 focus-visible:ring-brand
+  focus-visible:ring-offset-2 focus-visible:ring-offset-surface
 `;
 
 const FIELD = `
   ${FOCUS}
-  min-h-12 w-full rounded-xl border border-line
-  bg-surface px-4 py-3 text-sm text-ink
-  transition-colors hover:border-brand-accent
+  min-h-[48px] w-full min-w-0
+  rounded-xl border border-line
+  bg-canvas px-4 py-3
+  text-base leading-6 text-ink
+  placeholder:text-placeholder caret-brand
+  transition-colors duration-200
+  hover:border-brand-accent
   disabled:cursor-not-allowed disabled:opacity-60
+  motion-reduce:transition-none
+  sm:text-sm
+  [color-scheme:inherit]
 `;
 
 const PRIMARY = `
   ${FOCUS}
-  flex min-h-12 w-full items-center justify-center gap-2
-  rounded-xl bg-brand px-5 py-3 text-sm font-semibold
-  !text-white transition-colors hover:bg-brand-hover
+  inline-flex min-h-[48px] w-full
+  items-center justify-center gap-2
+  rounded-xl border border-transparent
+  bg-brand px-5 py-3
+  text-sm font-semibold !text-brand-on
+  transition-colors duration-200
+  hover:bg-brand-hover
   disabled:cursor-not-allowed disabled:opacity-50
   motion-reduce:transition-none
+`;
+
+const TEXT_ACTION = `
+  ${FOCUS}
+  inline-flex min-h-[40px] items-center justify-center
+  gap-2 rounded-lg px-2 py-2
+  text-sm font-semibold !text-brand-text
+  underline-offset-4 hover:underline
+  disabled:cursor-not-allowed disabled:opacity-50
 `;
 
 const TERMINAL_STATUSES = new Set([
@@ -102,10 +125,10 @@ function validPaymentResponse(data) {
     data?.razorpay_order_id,
     data?.razorpay_payment_id,
     data?.razorpay_signature,
-  ].every((value) => typeof value === "string" && value.trim());
+  ].every((value) => typeof value === "string" && value.trim().length > 0);
 }
 
-// Load the complete active treatment catalog.
+// Fetch every catalog page so the treatment selector is complete.
 async function loadCatalog(signal) {
   const firstPage = await getServices(
     { page: 1, limit: 10, sort: "name" },
@@ -119,7 +142,7 @@ async function loadCatalog(signal) {
     !Number.isSafeInteger(totalPages) ||
     totalPages < 0
   ) {
-    throw new Error("Unexpected treatment catalog response.");
+    throw new Error("Unable to read the treatment catalog.");
   }
 
   const records = [...firstPage.services];
@@ -146,34 +169,43 @@ async function loadCatalog(signal) {
   ];
 }
 
-// ============================================================
-// SHARED UI
-// ============================================================
+// ---------------------------------------------------------------------------
+// Shared presentation
+// ---------------------------------------------------------------------------
 
 function BookingSection({ number, title, description, children }) {
   return (
     <section
       className="
-        flex min-w-0 flex-col gap-5 rounded-[18px]
-        border border-line bg-surface p-5 shadow-soft sm:p-6
+        flex min-w-0 flex-col gap-5
+        rounded-panel border border-line
+        bg-surface p-5 shadow-soft sm:p-6
       "
     >
-      <header className="flex items-start gap-3">
+      <header className="flex items-start gap-3.5">
         <span
+          aria-hidden="true"
           className="
-            flex h-9 w-9 shrink-0 items-center justify-center
-            rounded-xl bg-brand-soft text-sm font-bold text-brand
+            flex h-10 w-10 shrink-0
+            items-center justify-center rounded-xl
+            bg-brand-soft text-sm font-bold
+            tabular-nums text-brand-text
           "
         >
           {number}
         </span>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <h2 className="font-display !text-lg !font-extrabold text-ink">
+          <h2
+            className="
+              font-display !text-lg !font-extrabold
+              !leading-snug !tracking-tight !text-ink
+            "
+          >
             {title}
           </h2>
 
-          <p className="text-xs leading-5 text-muted">{description}</p>
+          <p className="text-sm leading-6 text-muted">{description}</p>
         </div>
       </header>
 
@@ -186,24 +218,37 @@ function Notice({ children, error = false, onRetry }) {
   return (
     <div
       role={error ? "alert" : undefined}
-      className={`
-        flex items-start gap-3 rounded-xl p-4
-        text-sm leading-6
-        ${error ? "bg-danger-soft text-danger" : "bg-brand-soft text-muted"}
-      `}
+      className={[
+        "flex min-w-0 items-start gap-3",
+        "rounded-xl border p-4 text-sm leading-6",
+        error
+          ? "border-danger/20 bg-danger-soft text-danger"
+          : "border-line bg-canvas text-muted",
+      ].join(" ")}
     >
-      <span className="mt-0.5 shrink-0">
-        <BrandIcon name="info" size={18} />
-      </span>
+      <BrandIcon
+        name="info"
+        size={18}
+        className={[
+          "mt-0.5 shrink-0",
+          error ? "text-danger" : "text-brand-text",
+        ].join(" ")}
+      />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 break-words">
         {children}
 
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="mt-2 block font-semibold underline"
+            className={`
+              ${FOCUS}
+              mt-2 block rounded-md
+              py-1 text-sm font-semibold
+              underline underline-offset-4
+              disabled:cursor-not-allowed disabled:opacity-50
+            `}
           >
             Try again
           </button>
@@ -216,10 +261,15 @@ function Notice({ children, error = false, onRetry }) {
 function SummaryRow({ label, value }) {
   return (
     <div className="flex items-start justify-between gap-4">
-      <dt className="shrink-0 text-sm text-muted">{label}</dt>
+      <dt className="shrink-0 text-sm leading-6 text-muted">{label}</dt>
 
-      <dd className="break-words text-right text-sm font-semibold text-ink">
-        {value || "Not selected"}
+      <dd
+        className="
+          min-w-0 break-words text-right
+          text-sm font-semibold leading-6 text-ink
+        "
+      >
+        {value ?? "Not selected"}
       </dd>
     </div>
   );
@@ -227,28 +277,30 @@ function SummaryRow({ label, value }) {
 
 function LoadingSlots() {
   return (
-    <div
-      role="status"
-      aria-label="Loading availability"
-      className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-    >
-      {Array.from({ length: 8 }, (_, index) => (
-        <div
-          key={index}
-          aria-hidden="true"
-          className="
-            h-12 animate-pulse rounded-xl
-            bg-brand-soft motion-reduce:animate-none
-          "
-        />
-      ))}
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading appointment availability…</span>
+
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+      >
+        {Array.from({ length: 8 }, (_, index) => (
+          <div
+            key={index}
+            className="
+              h-12 animate-pulse rounded-xl
+              bg-secondary motion-reduce:animate-none
+            "
+          />
+        ))}
+      </div>
     </div>
   );
 }
 
-// ============================================================
-// BOOKING FLOW
-// ============================================================
+// ---------------------------------------------------------------------------
+// Booking flow
+// ---------------------------------------------------------------------------
 
 function BookingFlow({ user, authLoading }) {
   const location = useLocation();
@@ -260,24 +312,19 @@ function BookingFlow({ user, authLoading }) {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
 
   const [availabilityResult, setAvailabilityResult] = useState(null);
-
   const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
 
   const [notes, setNotes] = useState("");
 
   const [reservation, setReservation] = useState(null);
-
   const [paymentResponse, setPaymentResponse] = useState(null);
 
   const [paymentBusy, setPaymentBusy] = useState(false);
-
   const [paymentError, setPaymentError] = useState("");
-
   const [paymentMessage, setPaymentMessage] = useState("");
 
   const [terminal, setTerminal] = useState(false);
   const [checkOnly, setCheckOnly] = useState(false);
-
   const [creationUncertain, setCreationUncertain] = useState(false);
 
   const [now, setNow] = useState(Date.now);
@@ -289,13 +336,10 @@ function BookingFlow({ user, authLoading }) {
 
   const { minDate, maxDate } = getBookingDateRange();
 
-  // URL-based selections survive authentication.
+  // Query parameters preserve selections through authentication.
   const requestedServiceId = searchParams.get("serviceId") || "";
-
   const requestedStaffId = searchParams.get("staffId") || "";
-
   const requestedDate = searchParams.get("date");
-
   const requestedSlot = searchParams.get("startDateTime") || "";
 
   const date = isBookingDateAllowed(requestedDate) ? requestedDate : minDate;
@@ -358,7 +402,7 @@ function BookingFlow({ user, authLoading }) {
   const selectionLocked =
     paymentBusy || Boolean(reservation) || creationUncertain;
 
-  // Preserve the actual selection after reservation creation.
+  // Keep the original selection visible once a reservation exists.
   const summary = reservation?.selection || {
     serviceName: service?.name,
     category: service?.category,
@@ -380,9 +424,9 @@ function BookingFlow({ user, authLoading }) {
       ? Number(orderAmount) / 100
       : (reservedAppointment?.price ?? summary.price);
 
-  // ==========================================================
-  // SELECTION MANAGEMENT
-  // ==========================================================
+  // -------------------------------------------------------------------------
+  // Selection management
+  // -------------------------------------------------------------------------
 
   function updateSelection(changes) {
     const next = new URLSearchParams(searchParams);
@@ -425,7 +469,6 @@ function BookingFlow({ user, authLoading }) {
 
   function refreshAvailability() {
     updateSelection({ startDateTime: "" });
-
     setAvailabilityAttempt((value) => value + 1);
   }
 
@@ -437,9 +480,9 @@ function BookingFlow({ user, authLoading }) {
     };
   }, []);
 
-  // ==========================================================
-  // LOAD TREATMENTS
-  // ==========================================================
+  // -------------------------------------------------------------------------
+  // Catalog and availability
+  // -------------------------------------------------------------------------
 
   useEffect(() => {
     const controller = new AbortController();
@@ -469,10 +512,6 @@ function BookingFlow({ user, authLoading }) {
     return () => controller.abort();
   }, [catalogAttempt]);
 
-  // ==========================================================
-  // LOAD AVAILABILITY
-  // ==========================================================
-
   useEffect(() => {
     if (!serviceId) return;
 
@@ -488,7 +527,7 @@ function BookingFlow({ user, authLoading }) {
         if (controller.signal.aborted) return;
 
         if (!Array.isArray(data?.staff)) {
-          throw new Error("Unexpected availability response.");
+          throw new Error("Unable to read appointment availability.");
         }
 
         setAvailabilityResult({
@@ -513,7 +552,6 @@ function BookingFlow({ user, authLoading }) {
     return () => controller.abort();
   }, [serviceId, date, availabilityKey]);
 
-  // Keep available times and reservation countdown current.
   useEffect(() => {
     const timer = window.setInterval(
       () => setNow(Date.now()),
@@ -523,13 +561,12 @@ function BookingFlow({ user, authLoading }) {
     return () => window.clearInterval(timer);
   }, [reservation, terminal]);
 
-  // ==========================================================
-  // APPOINTMENT STATUS
-  // ==========================================================
+  // -------------------------------------------------------------------------
+  // Appointment status
+  // -------------------------------------------------------------------------
 
   async function fetchAppointment(id) {
     const data = await getAppointmentById(id);
-
     const appointment = extractAppointment(data);
 
     if (
@@ -542,10 +579,27 @@ function BookingFlow({ user, authLoading }) {
     return appointment;
   }
 
+  function syncReservation(current, latest) {
+    const updated = {
+      ...current,
+      appointment: {
+        ...current.appointment,
+        ...latest,
+
+        // Missing payment data must not retain an earlier paid/pending state.
+        payment: latest.payment ?? null,
+      },
+    };
+
+    setReservation(updated);
+    setNow(Date.now());
+
+    return updated;
+  }
+
   function handleTerminalStatus(appointment) {
     if (!mounted.current) return true;
 
-    // Successful booking requires server-confirmed payment.
     if (
       validAppointmentId(appointment?.id) &&
       appointment.status === "CONFIRMED" &&
@@ -594,9 +648,9 @@ function BookingFlow({ user, authLoading }) {
     refreshAvailability();
   }
 
-  // ==========================================================
-  // RESERVATION AND PAYMENT
-  // ==========================================================
+  // -------------------------------------------------------------------------
+  // Reservation and payment
+  // -------------------------------------------------------------------------
 
   async function handlePayment() {
     if (paymentLock.current || authLoading || terminal || creationUncertain) {
@@ -607,7 +661,10 @@ function BookingFlow({ user, authLoading }) {
 
     if (!user) {
       navigate("/login", {
-        state: { from: location },
+        state: {
+          from: location,
+          backgroundLocation: location,
+        },
       });
 
       return;
@@ -630,14 +687,9 @@ function BookingFlow({ user, authLoading }) {
     let current = reservation;
     let credentials = paymentResponse;
     let creating = false;
-
     let checkoutSubmitted = Boolean(credentials);
 
     try {
-      // ======================================================
-      // CREATE RESERVATION
-      // ======================================================
-
       if (!current) {
         if (
           !isBookingDateAllowed(date) ||
@@ -668,14 +720,14 @@ function BookingFlow({ user, authLoading }) {
           throw new Error("Unable to confirm reservation creation.");
         }
 
-        // Preserve the reservation and original checkout order.
         current = {
           appointment,
+
+          // Retain the original order for any permitted checkout retry.
           checkoutAppointment: appointment,
 
           selection: {
             serviceName: appointment.serviceName || service.name,
-
             category: service.category,
 
             staffName:
@@ -704,36 +756,18 @@ function BookingFlow({ user, authLoading }) {
 
         if (handleTerminalStatus(appointment)) return;
       } else {
-        // ====================================================
-        // CHECK EXISTING RESERVATION BEFORE RETRYING
-        // ====================================================
-
+        // Always check the existing reservation before retrying payment.
         const latest = await fetchAppointment(current.appointment.id);
 
         if (!mounted.current) return;
 
-        current = {
-          ...current,
-
-          appointment: {
-            ...current.appointment,
-            ...latest,
-
-            // Never retain stale payment information.
-            payment: latest.payment ?? null,
-          },
-        };
-
-        setReservation(current);
-        setNow(Date.now());
+        current = syncReservation(current, latest);
 
         if (handleTerminalStatus(latest)) return;
       }
 
       const appointment = current.appointment;
 
-      // Only pending appointments with pending payments
-      // may proceed to checkout.
       if (
         appointment.status !== "PENDING_PAYMENT" ||
         appointment.payment?.status !== "PENDING"
@@ -747,22 +781,16 @@ function BookingFlow({ user, authLoading }) {
         return;
       }
 
-      // ======================================================
-      // OPEN RAZORPAY CHECKOUT
-      // ======================================================
-
-      // Never reopen checkout if verification credentials
-      // have already been received.
+      // Once credentials exist, retry verification without reopening checkout.
       if (!credentials) {
         if (checkOnly) {
           setPaymentMessage(
-            "Payment or checkout eligibility could not be confirmed. Check this appointment's status again or view My appointments. No new payment will be opened.",
+            "Checkout eligibility could not be confirmed. Check this appointment's status again or view My appointments before making another payment.",
           );
 
           return;
         }
 
-        // Prevent payment attempts after reservation expiry.
         if (
           isReservationExpired(appointment) ||
           isReservationExpired(current.checkoutAppointment)
@@ -777,11 +805,8 @@ function BookingFlow({ user, authLoading }) {
         }
 
         const originalOrder = current.checkoutAppointment.payment;
-
         const latestOrder = appointment.payment;
 
-        // Ensure the latest server response confirms
-        // the original order ID, amount and currency.
         if (
           !originalOrder?.razorpayOrderId ||
           latestOrder.razorpayOrderId !== originalOrder.razorpayOrderId ||
@@ -806,19 +831,15 @@ function BookingFlow({ user, authLoading }) {
 
         if (!mounted.current) return;
 
-        // A dismissed or failed checkout may reuse
-        // the existing pending payment order.
         if (checkout?.status === "dismissed" || checkout?.status === "failed") {
           setPaymentMessage(
             checkout.message ||
-              "Payment was not completed. Retry the existing reservation.",
+              "Payment was not completed. You can retry payment for this reservation.",
           );
 
           return;
         }
 
-        // Unknown checkout outcomes must not trigger
-        // another payment attempt.
         if (checkout?.status !== "submitted") {
           setCheckOnly(true);
 
@@ -841,14 +862,10 @@ function BookingFlow({ user, authLoading }) {
 
         credentials = checkout.paymentResponse;
 
-        // Keep verification credentials in memory only.
+        // Payment verification credentials stay in memory.
         setPaymentResponse(credentials);
         setCheckOnly(true);
       }
-
-      // ======================================================
-      // BACKEND PAYMENT VERIFICATION
-      // ======================================================
 
       if (!mounted.current) return;
 
@@ -860,16 +877,19 @@ function BookingFlow({ user, authLoading }) {
 
       if (
         String(verified?.id) === String(appointment.id) &&
-        handleTerminalStatus(verified)
+        typeof verified?.status === "string"
       ) {
-        return;
+        current = syncReservation(current, verified);
+
+        if (handleTerminalStatus(verified)) return;
       }
 
-      // Retrieve the authoritative appointment status
-      // if the verification response is incomplete.
+      // Retrieve current details if verification returned a partial response.
       const latest = await fetchAppointment(appointment.id);
 
       if (!mounted.current) return;
+
+      current = syncReservation(current, latest);
 
       if (!handleTerminalStatus(latest)) {
         setCheckOnly(true);
@@ -883,12 +903,7 @@ function BookingFlow({ user, authLoading }) {
 
       const status = error?.response?.status;
 
-      // ======================================================
-      // RESERVATION CREATION ERRORS
-      // ======================================================
-
       if (creating && !current) {
-        // Explicit validation and conflict errors allow retry.
         if ([400, 409, 422].includes(status)) {
           setPaymentError(
             errorMessage(error, "Unable to reserve this appointment."),
@@ -898,37 +913,24 @@ function BookingFlow({ user, authLoading }) {
             refreshAvailability();
           }
         } else {
-          // A timeout or server failure may occur after
-          // the reservation has already been created.
+          // An uncertain POST response may still have created a reservation.
           setCreationUncertain(true);
 
           setPaymentError(
             "Reservation creation could not be confirmed. Check My appointments before attempting another booking.",
           );
         }
-      }
-
-      // ======================================================
-      // UNCERTAIN PAYMENT RESPONSE
-      // ======================================================
-      else if (error?.code === "PAYMENT_RESPONSE_UNCERTAIN") {
-        // A payment success callback may have occurred
-        // even if its response could not be validated.
+      } else if (error?.code === "PAYMENT_RESPONSE_UNCERTAIN") {
         setCheckOnly(true);
 
         setPaymentError(
-          "The payment response could not be confirmed. Use Check payment status instead of making another payment.",
+          "The payment response could not be confirmed. Use Check payment status before making another payment.",
         );
-      }
-
-      // ======================================================
-      // PAYMENT VERIFICATION ERRORS
-      // ======================================================
-      else if (checkoutSubmitted || credentials) {
+      } else if (checkoutSubmitted || credentials) {
         setCheckOnly(true);
 
         setPaymentError(
-          "Payment verification could not be confirmed. Check payment status instead of making another payment.",
+          "Payment verification could not be confirmed. Check payment status before making another payment.",
         );
       } else {
         setPaymentError(
@@ -944,19 +946,17 @@ function BookingFlow({ user, authLoading }) {
     }
   }
 
-  // ==========================================================
-  // PAYMENT BUTTON AND AVAILABILITY LABELS
-  // ==========================================================
-
-  const paymentButtonLabel = paymentBusy
-    ? "Processing…"
-    : paymentResponse || checkOnly || reservationTimeEnded
-      ? "Check payment status"
-      : reservation
-        ? "Retry test payment"
-        : !user
-          ? "Sign in to continue"
-          : "Continue to test payment";
+  const paymentButtonLabel = authLoading
+    ? "Checking your session…"
+    : paymentBusy
+      ? "Processing…"
+      : paymentResponse || checkOnly || reservationTimeEnded
+        ? "Check payment status"
+        : reservation
+          ? "Retry test payment"
+          : !user
+            ? "Sign in to continue"
+            : "Continue to test payment";
 
   const closedMessage =
     closed === "HOLIDAY"
@@ -965,80 +965,133 @@ function BookingFlow({ user, authLoading }) {
         ? "The salon is closed on this date."
         : "Appointment availability is currently restricted.";
 
-  // ==========================================================
-  // PAGE CONTENT
-  // ==========================================================
+  // -------------------------------------------------------------------------
+  // Page
+  // -------------------------------------------------------------------------
 
   return (
-    <section className="bl-container min-h-[75vh] pb-16 pt-8 sm:pt-10">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Breadcrumb"
-        className="mb-7 flex flex-wrap items-center gap-2 text-xs text-muted"
-      >
-        <Link to="/" className="hover:text-brand">
-          Home
-        </Link>
+    <section
+      aria-labelledby="booking-title"
+      className="bl-container min-h-[75vh] pb-12 pt-6 sm:pb-16 sm:pt-10"
+    >
+      <nav aria-label="Breadcrumb" className="mb-6 sm:mb-8">
+        <ol className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <li>
+            <Link
+              to="/"
+              className={`
+                ${FOCUS}
+                inline-flex rounded-md py-1
+                hover:text-brand-text
+              `}
+            >
+              Home
+            </Link>
+          </li>
 
-        <BrandIcon name="chevron" size={14} />
+          <li aria-hidden="true">
+            <BrandIcon name="chevron" size={13} />
+          </li>
 
-        <Link to="/services" className="hover:text-brand">
-          Treatments
-        </Link>
+          <li>
+            <Link
+              to="/services"
+              className={`
+                ${FOCUS}
+                inline-flex rounded-md py-1
+                hover:text-brand-text
+              `}
+            >
+              Treatments
+            </Link>
+          </li>
 
-        <BrandIcon name="chevron" size={14} />
+          <li aria-hidden="true">
+            <BrandIcon name="chevron" size={13} />
+          </li>
 
-        <span aria-current="page" className="font-semibold text-ink">
-          Book appointment
-        </span>
+          <li aria-current="page" className="font-semibold text-ink">
+            Book appointment
+          </li>
+        </ol>
       </nav>
 
-      {/* Page heading */}
-      <header className="mb-8 flex flex-col gap-3">
-        <h1
+      <header
+        className="
+          mb-7 flex flex-col items-start gap-5
+          sm:mb-8 lg:flex-row lg:items-end lg:justify-between
+        "
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          <p
+            className="
+              text-[11px] font-semibold uppercase
+              tracking-eyebrow text-brand-text
+            "
+          >
+            Your next visit
+          </p>
+
+          <h1
+            id="booking-title"
+            className="
+              font-display !text-3xl !font-extrabold
+              !leading-tight !tracking-headline !text-ink
+              sm:!text-4xl
+            "
+          >
+            Book your appointment
+          </h1>
+
+          <p className="max-w-xl text-sm leading-7 text-muted">
+            Choose your treatment, your professional and a time that works for
+            you.
+          </p>
+        </div>
+
+        <span
           className="
-            font-display !text-3xl !font-extrabold
-            !tracking-headline text-ink sm:!text-4xl
+            inline-flex shrink-0 items-center gap-2
+            rounded-full border border-line
+            bg-surface px-3.5 py-2
+            text-xs font-medium text-muted
           "
         >
-          Book your appointment
-        </h1>
-
-        <p className="max-w-xl text-sm leading-7 text-muted">
-          Choose your treatment, preferred professional and a time that works
-          for you.
-        </p>
+          <BrandIcon name="lock" size={14} className="text-brand-text" />
+          Test payments only
+        </span>
       </header>
 
       <div
         className="
-          grid items-start gap-6
+          grid min-w-0 items-start gap-6
           lg:grid-cols-[minmax(0,1fr)_350px]
           xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8
         "
       >
-        {/* Booking selections */}
         <fieldset
           disabled={selectionLocked}
           className="flex min-w-0 flex-col gap-5"
         >
           <legend className="sr-only">Appointment preferences</legend>
 
-          {/* ================================================ */}
-          {/* STEP 1 — TREATMENT */}
-          {/* ================================================ */}
-
+          {/* Treatment */}
           <BookingSection
             number="01"
             title="Choose your treatment"
-            description="Select the salon service you would like to book."
+            description="Start with the service you would like to book."
           >
             {!currentCatalog ? (
-              <div
-                role="status"
-                className="h-12 animate-pulse rounded-xl bg-brand-soft"
-              >
-                <span className="sr-only">Loading treatments</span>
+              <div role="status" aria-live="polite">
+                <span className="sr-only">Loading treatments…</span>
+
+                <div
+                  aria-hidden="true"
+                  className="
+                    h-12 animate-pulse rounded-xl
+                    bg-secondary motion-reduce:animate-none
+                  "
+                />
               </div>
             ) : currentCatalog.error ? (
               <Notice
@@ -1051,65 +1104,93 @@ function BookingFlow({ user, authLoading }) {
               <Notice>No treatments are currently available.</Notice>
             ) : (
               <>
-                <label className="flex flex-col gap-2">
-                  <span className="text-xs font-semibold text-ink">
+                <label className="flex min-w-0 flex-col gap-2">
+                  <span className="text-sm font-semibold text-ink">
                     Treatment
                   </span>
 
-                  <select
-                    value={serviceId}
-                    onChange={(event) => selectService(event.target.value)}
-                    className={FIELD}
-                  >
-                    <option value="">Select a treatment</option>
-
-                    {services.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name} — {displayPrice(item.price)}
+                  <span className="relative block min-w-0">
+                    <select
+                      value={serviceId}
+                      onChange={(event) => selectService(event.target.value)}
+                      className={`${FIELD} appearance-none pr-11`}
+                    >
+                      <option value="" className="bg-surface text-ink">
+                        Select a treatment
                       </option>
-                    ))}
-                  </select>
+
+                      {services.map((item) => (
+                        <option
+                          key={item.id}
+                          value={item.id}
+                          className="bg-surface text-ink"
+                        >
+                          {item.name} — {displayPrice(item.price)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <BrandIcon
+                      name="down"
+                      size={17}
+                      className="
+                        pointer-events-none absolute right-4
+                        top-1/2 -translate-y-1/2 text-muted
+                      "
+                    />
+                  </span>
                 </label>
 
                 {service && (
                   <div
                     className="
-                      flex flex-wrap items-center justify-between
+                      flex flex-wrap items-start justify-between
                       gap-4 rounded-xl border border-line
                       bg-canvas p-4
                     "
                   >
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-sm font-semibold text-ink">
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <p className="break-words text-sm font-semibold text-ink">
                         {service.name}
-                      </span>
+                      </p>
 
-                      <span className="text-xs text-muted">
-                        {service.category} ·{" "}
-                        {displayDuration(service.durationMinutes)}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                        {service.category && (
+                          <>
+                            <span>{service.category}</span>
+                            <span aria-hidden="true">·</span>
+                          </>
+                        )}
+
+                        <span className="inline-flex items-center gap-1.5">
+                          <BrandIcon name="clock" size={13} />
+                          {displayDuration(service.durationMinutes)}
+                        </span>
+                      </div>
                     </div>
 
-                    <span className="font-display text-lg font-extrabold text-brand">
+                    <p
+                      className="
+                        font-display text-lg font-extrabold
+                        tracking-tight text-ink
+                      "
+                    >
                       {displayPrice(service.price)}
-                    </span>
+                    </p>
                   </div>
                 )}
               </>
             )}
           </BookingSection>
 
-          {/* ================================================ */}
-          {/* STEP 2 — DATE */}
-          {/* ================================================ */}
-
+          {/* Date */}
           <BookingSection
             number="02"
             title="Choose a date"
-            description="Appointments can be booked up to 60 days in advance."
+            description="Find a day that fits your schedule."
           >
-            <label className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-ink">
+            <label className="flex min-w-0 flex-col gap-2">
+              <span className="text-sm font-semibold text-ink">
                 Appointment date
               </span>
 
@@ -1120,23 +1201,29 @@ function BookingFlow({ user, authLoading }) {
                 value={date}
                 disabled={!service}
                 onChange={(event) => selectDate(event.target.value)}
+                aria-describedby="booking-timezone"
                 className={FIELD}
               />
             </label>
 
-            <p className="text-xs text-muted">
+            <p
+              id="booking-timezone"
+              className="flex items-start gap-2 text-xs leading-6 text-muted"
+            >
+              <BrandIcon
+                name="clock"
+                size={15}
+                className="mt-1 shrink-0 text-brand-text"
+              />
               All appointment times are shown in IST (Asia/Kolkata).
             </p>
           </BookingSection>
 
-          {/* ================================================ */}
-          {/* STEP 3 — PROFESSIONAL */}
-          {/* ================================================ */}
-
+          {/* Professional */}
           <BookingSection
             number="03"
-            title="Select a professional"
-            description="Choose from professionals offering your selected treatment."
+            title="Select your professional"
+            description="Choose someone offering your selected treatment."
           >
             {!service ? (
               <Notice>Select a treatment to find professionals.</Notice>
@@ -1150,7 +1237,8 @@ function BookingFlow({ user, authLoading }) {
               <Notice>{closedMessage} Please choose another date.</Notice>
             ) : !professionals.length ? (
               <Notice>
-                No eligible professionals were found for this date.
+                No eligible professionals were found for this date. Please try
+                another day.
               </Notice>
             ) : (
               <div
@@ -1165,6 +1253,8 @@ function BookingFlow({ user, authLoading }) {
                     (slot) => Date.parse(slot.startDateTime) > now,
                   ).length;
 
+                  const initial = member.name?.trim()?.charAt(0).toUpperCase();
+
                   return (
                     <button
                       key={member.staffId}
@@ -1172,30 +1262,30 @@ function BookingFlow({ user, authLoading }) {
                       aria-pressed={active}
                       disabled={slotCount === 0}
                       onClick={() => selectProfessional(member.staffId)}
-                      className={`
-                        ${FOCUS}
-                        flex min-w-0 items-center gap-3
-                        rounded-xl border p-4 text-left
-                        transition-colors
-                        disabled:cursor-not-allowed
-                        disabled:opacity-50
-                        ${
-                          active
-                            ? "border-brand bg-brand-soft"
-                            : "border-line bg-surface hover:border-brand-accent hover:bg-canvas"
-                        }
-                      `}
+                      className={[
+                        FOCUS,
+                        "flex min-w-0 items-center gap-3",
+                        "rounded-xl border p-4 text-left text-ink",
+                        "transition-colors duration-200",
+                        "disabled:cursor-not-allowed disabled:opacity-50",
+                        "motion-reduce:transition-none",
+                        active
+                          ? "border-brand bg-brand-soft"
+                          : "border-line bg-surface hover:border-brand-accent hover:bg-canvas",
+                      ].join(" ")}
                     >
                       <span
-                        className="
-                          flex h-11 w-11 shrink-0 items-center
-                          justify-center rounded-xl bg-brand-soft
-                          text-sm font-bold text-brand
-                        "
+                        aria-hidden="true"
+                        className={[
+                          "flex h-11 w-11 shrink-0",
+                          "items-center justify-center rounded-full",
+                          "text-sm font-bold",
+                          active
+                            ? "bg-brand text-brand-on"
+                            : "bg-secondary text-ink",
+                        ].join(" ")}
                       >
-                        {member.name?.trim()?.charAt(0).toUpperCase() || (
-                          <BrandIcon name="user" size={20} />
-                        )}
+                        {initial || <BrandIcon name="user" size={20} />}
                       </span>
 
                       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -1203,7 +1293,7 @@ function BookingFlow({ user, authLoading }) {
                           {member.name || "Salon professional"}
                         </span>
 
-                        <span className="text-xs text-muted">
+                        <span className="text-xs leading-5 text-muted">
                           {slotCount === 0
                             ? "No available times"
                             : `${slotCount} available ${
@@ -1212,7 +1302,13 @@ function BookingFlow({ user, authLoading }) {
                         </span>
                       </span>
 
-                      {active && <BrandIcon name="check" size={18} />}
+                      {active && (
+                        <BrandIcon
+                          name="check"
+                          size={18}
+                          className="shrink-0 text-brand-text"
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -1220,14 +1316,11 @@ function BookingFlow({ user, authLoading }) {
             )}
           </BookingSection>
 
-          {/* ================================================ */}
-          {/* STEP 4 — AVAILABLE TIMES */}
-          {/* ================================================ */}
-
+          {/* Time */}
           <BookingSection
             number="04"
             title="Choose an appointment time"
-            description="Select one of the available time slots below."
+            description="Select an available time for your visit."
           >
             {availabilityLoading ? (
               <LoadingSlots />
@@ -1239,19 +1332,20 @@ function BookingFlow({ user, authLoading }) {
               <Notice>Select a professional to view available times.</Notice>
             ) : !slots.length ? (
               <Notice onRetry={refreshAvailability}>
-                No available times remain for this professional.
+                No available times remain for this professional. Choose another
+                professional or date.
               </Notice>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs font-semibold text-muted">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-muted">
                     {formatBookingDate(date)}
                   </p>
 
                   <button
                     type="button"
                     onClick={refreshAvailability}
-                    className="text-xs font-semibold text-brand hover:underline"
+                    className={TEXT_ACTION}
                   >
                     Refresh times
                   </button>
@@ -1260,7 +1354,10 @@ function BookingFlow({ user, authLoading }) {
                 <div
                   role="group"
                   aria-label="Available appointment times"
-                  className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+                  className="
+                    grid grid-cols-2 gap-3
+                    sm:grid-cols-3 xl:grid-cols-4
+                  "
                 >
                   {slots.map((slot) => {
                     const active =
@@ -1277,35 +1374,40 @@ function BookingFlow({ user, authLoading }) {
                             startDateTime: slot.startDateTime,
                           })
                         }
-                        className={`
-                          ${FOCUS}
-                          min-h-12 rounded-xl border px-3 py-3
-                          text-sm font-semibold transition-colors
-                          ${
-                            active
-                              ? "border-brand bg-brand !text-white"
-                              : "border-line bg-surface text-ink hover:border-brand-accent hover:bg-brand-soft"
-                          }
-                        `}
+                        className={[
+                          FOCUS,
+                          "inline-flex min-h-[48px]",
+                          "items-center justify-center",
+                          "rounded-xl border px-3 py-3",
+                          "text-sm font-semibold tabular-nums",
+                          "transition-colors duration-200",
+                          "disabled:cursor-not-allowed",
+                          "motion-reduce:transition-none",
+                          active
+                            ? "border-brand bg-brand !text-brand-on"
+                            : "border-line bg-surface text-ink hover:border-brand-accent hover:bg-brand-soft",
+                        ].join(" ")}
                       >
                         {formatSlotTime(slot.startDateTime)}
                       </button>
                     );
                   })}
                 </div>
+
+                <p className="text-xs leading-6 text-muted">
+                  Availability is checked again when your reservation is
+                  created.
+                </p>
               </>
             )}
           </BookingSection>
 
-          {/* ================================================ */}
-          {/* STEP 5 — OPTIONAL NOTES */}
-          {/* ================================================ */}
-
+          {/* Notes */}
           {isCustomer && (
             <BookingSection
               number="05"
-              title="Appointment notes"
-              description="Anything you would like your professional to know? Optional."
+              title="Add a note"
+              description="Anything your professional should know? This is optional."
             >
               <label htmlFor="booking-notes" className="sr-only">
                 Appointment notes
@@ -1316,68 +1418,93 @@ function BookingFlow({ user, authLoading }) {
                 rows={3}
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Add any relevant appointment notes..."
+                placeholder="Add any relevant appointment notes…"
                 className={`${FIELD} resize-y`}
               />
             </BookingSection>
           )}
         </fieldset>
 
-        {/* ================================================== */}
-        {/* BOOKING SUMMARY */}
-        {/* ================================================== */}
-
-        <aside className="lg:sticky lg:top-28">
+        {/* Booking summary */}
+        <aside
+          aria-labelledby="booking-summary-title"
+          className="min-w-0 lg:sticky lg:top-24"
+        >
           <div
             className="
-              overflow-hidden rounded-[18px]
+              overflow-hidden rounded-panel
               border border-line bg-surface shadow-card
             "
           >
-            <header className="border-b border-line bg-brand-soft/60 p-6">
-              <h2 className="font-display !text-xl !font-extrabold text-ink">
-                Booking summary
-              </h2>
+            <header className="border-b border-line p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <h2
+                    id="booking-summary-title"
+                    className="
+                      font-display !text-xl !font-extrabold
+                      !tracking-tight !text-ink
+                    "
+                  >
+                    Your appointment
+                  </h2>
 
-              <p className="mt-2 text-xs leading-5 text-muted">
-                {reservation
-                  ? `Reservation #${reservedAppointment.id}`
-                  : "Review your appointment before continuing."}
-              </p>
+                  <p className="text-xs leading-6 text-muted">
+                    {reservation
+                      ? `Reservation #${reservedAppointment.id}`
+                      : "Review your visit before continuing."}
+                  </p>
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className="
+                    flex h-10 w-10 shrink-0
+                    items-center justify-center rounded-xl
+                    bg-brand-soft text-brand-text
+                  "
+                >
+                  <BrandIcon name="calendar" size={20} />
+                </span>
+              </div>
             </header>
 
-            <div className="flex flex-col gap-5 p-5 sm:p-6">
-              {/* Selected treatment */}
+            <div className="flex min-w-0 flex-col gap-5 p-5 sm:p-6">
               {summary.serviceName ? (
                 <div
                   className="
-                    flex items-center gap-3 rounded-xl
-                    border border-line bg-canvas p-4
+                    flex min-w-0 items-start gap-3
+                    rounded-xl border border-line
+                    bg-canvas p-4
                   "
                 >
                   <span
+                    aria-hidden="true"
                     className="
-                      flex h-12 w-12 shrink-0 items-center
-                      justify-center rounded-xl bg-brand-soft
-                      text-brand
+                      flex h-11 w-11 shrink-0
+                      items-center justify-center rounded-xl
+                      bg-brand-soft text-brand-text
                     "
                   >
-                    <BrandIcon name="scissors" size={23} />
+                    <BrandIcon name="scissors" size={22} />
                   </span>
 
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <p className="break-words text-sm font-bold text-ink">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <p className="break-words text-sm font-bold leading-6 text-ink">
                       {reservedAppointment?.serviceName || summary.serviceName}
                     </p>
 
-                    <p className="text-xs text-muted">{summary.category}</p>
+                    {summary.category && (
+                      <p className="break-words text-xs leading-5 text-muted">
+                        {summary.category}
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : (
                 <Notice>Your selected treatment will appear here.</Notice>
               )}
 
-              {/* Appointment summary details */}
               <dl className="flex flex-col gap-4">
                 <SummaryRow
                   label="Professional"
@@ -1396,13 +1523,12 @@ function BookingFlow({ user, authLoading }) {
                 />
 
                 <SummaryRow
-                  label="Time"
+                  label="Time (IST)"
                   value={
                     summary.startDateTime
                       ? formatSlotRange(
                           reservedAppointment?.startDateTime ||
                             summary.startDateTime,
-
                           reservedAppointment?.endDateTime ||
                             summary.endDateTime,
                         )
@@ -1419,64 +1545,85 @@ function BookingFlow({ user, authLoading }) {
                 />
               </dl>
 
-              {/* Total payment amount */}
               <div className="border-t border-line pt-5">
-                <div className="flex items-end justify-between gap-3">
+                <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-sm font-semibold text-ink">
+                    <p className="text-sm font-semibold text-ink">
                       Total amount
-                    </span>
+                    </p>
 
-                    <span className="text-xs text-muted">
-                      INR · Test payment
-                    </span>
+                    <p className="text-xs text-muted">INR · Test payment</p>
                   </div>
 
-                  <span className="font-display text-3xl font-extrabold text-brand">
+                  <p
+                    className="
+                      break-words font-display text-3xl
+                      font-extrabold leading-tight
+                      tracking-headline text-ink
+                    "
+                  >
                     {displayPrice(summaryPrice)}
-                  </span>
+                  </p>
                 </div>
               </div>
 
-              {/* ============================================ */}
-              {/* RESERVATION COUNTDOWN */}
-              {/* ============================================ */}
-
+              {/* Reservation timer */}
               {reservation && !terminal && (
                 <div
-                  className="
-                    flex flex-col gap-2 rounded-xl
-                    border border-line bg-canvas p-4
-                  "
+                  className={[
+                    "flex flex-col gap-3 rounded-xl border p-4",
+                    reservationTimeEnded
+                      ? "border-warning/20 bg-warning-soft"
+                      : "border-line bg-canvas",
+                  ].join(" ")}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                      <BrandIcon
+                        name="clock"
+                        size={15}
+                        className={
+                          reservationTimeEnded
+                            ? "text-warning"
+                            : "text-brand-text"
+                        }
+                      />
                       Reservation status
                     </span>
 
                     {reservationExpiry != null && (
-                      <span className="font-mono text-sm font-bold tabular-nums text-brand">
+                      <span
+                        className={[
+                          "font-mono text-sm font-bold tabular-nums",
+                          reservationTimeEnded
+                            ? "text-warning"
+                            : "text-brand-text",
+                        ].join(" ")}
+                      >
                         {formatCountdown(reservationExpiry, now)}
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs leading-5 text-muted">
+                  <p className="text-xs leading-6 text-muted">
                     {paymentResponse
-                      ? "Payment submitted. Waiting for server confirmation."
+                      ? "Payment submitted. Waiting for confirmation."
                       : reservationTimeEnded
                         ? "Reservation time has ended. Check its status before continuing."
                         : checkOnly
                           ? "Checkout is unavailable. Check the appointment status before making another payment."
-                          : "Your appointment is reserved temporarily while payment is completed."}
+                          : "Your appointment is reserved temporarily while you complete payment."}
                   </p>
                 </div>
               )}
 
-              {/* Payment errors and status messages */}
               {paymentError && <Notice error>{paymentError}</Notice>}
 
-              {paymentMessage && <Notice>{paymentMessage}</Notice>}
+              {paymentMessage && (
+                <div role="status" aria-live="polite">
+                  <Notice>{paymentMessage}</Notice>
+                </div>
+              )}
 
               {user && !isCustomer && (
                 <Notice>
@@ -1484,99 +1631,113 @@ function BookingFlow({ user, authLoading }) {
                 </Notice>
               )}
 
-              {/* ============================================ */}
-              {/* BOOKING AND PAYMENT ACTIONS */}
-              {/* ============================================ */}
+              {/* Payment actions */}
+              <div className="flex flex-col gap-2">
+                {creationUncertain ? (
+                  <>
+                    <Link
+                      to="/account/appointments"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={PRIMARY}
+                    >
+                      Check my appointments
+                      <BrandIcon name="diagonal" size={17} />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </Link>
 
-              {creationUncertain ? (
-                <>
-                  <Link
-                    to="/account/appointments"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={PRIMARY}
-                  >
-                    Check my appointments
-                  </Link>
-
+                    <button
+                      type="button"
+                      onClick={resetBooking}
+                      disabled={paymentBusy}
+                      className={TEXT_ACTION}
+                    >
+                      I checked and no reservation was created
+                    </button>
+                  </>
+                ) : terminal ? (
                   <button
                     type="button"
                     onClick={resetBooking}
-                    className="
-                      text-sm font-semibold text-brand
-                      hover:underline
-                    "
+                    disabled={paymentBusy}
+                    className={PRIMARY}
                   >
-                    I have checked and no reservation was created
+                    Choose another time
+                    <BrandIcon name="arrow" size={18} />
                   </button>
-                </>
-              ) : terminal ? (
-                <button
-                  type="button"
-                  onClick={resetBooking}
-                  className={PRIMARY}
-                >
-                  Choose another time
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handlePayment}
-                  disabled={
-                    authLoading ||
-                    paymentBusy ||
-                    (!reservation && !canBook) ||
-                    Boolean(user && !isCustomer)
-                  }
-                  className={PRIMARY}
-                >
-                  {paymentBusy && (
-                    <span
-                      className="
-                        h-4 w-4 animate-spin rounded-full
-                        border-2 border-white/40 border-t-white
-                      "
-                    />
-                  )}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handlePayment}
+                    disabled={
+                      authLoading ||
+                      paymentBusy ||
+                      (!reservation && !canBook) ||
+                      Boolean(user && !isCustomer)
+                    }
+                    aria-busy={paymentBusy || undefined}
+                    className={PRIMARY}
+                  >
+                    {paymentBusy && (
+                      <span
+                        aria-hidden="true"
+                        className="
+                          h-4 w-4 shrink-0 animate-spin
+                          rounded-full border-2
+                          border-brand-on/30 border-t-brand-on
+                          motion-reduce:animate-none
+                        "
+                      />
+                    )}
 
-                  {paymentButtonLabel}
+                    {paymentButtonLabel}
 
-                  {!paymentBusy && <BrandIcon name="arrow" size={18} />}
-                </button>
-              )}
+                    {!paymentBusy && !authLoading && (
+                      <BrandIcon name="arrow" size={18} />
+                    )}
+                  </button>
+                )}
 
-              {/* Existing reservation details */}
-              {reservation && !creationUncertain && (
-                <Link
-                  to={`/account/appointments/${encodeURIComponent(
-                    reservedAppointment.id,
-                  )}`}
-                  className="
-                    text-center text-sm font-semibold
-                    !text-brand hover:underline
-                  "
-                >
-                  View appointment details
-                </Link>
-              )}
+                {reservation && !creationUncertain && (
+                  <Link
+                    to={`/account/appointments/${encodeURIComponent(
+                      reservedAppointment.id,
+                    )}`}
+                    className={TEXT_ACTION}
+                  >
+                    View appointment details
+                  </Link>
+                )}
+              </div>
 
-              {/* Razorpay Test Mode disclosure */}
-              <div className="flex items-start gap-2 text-xs leading-5 text-muted">
-                <span className="mt-0.5 shrink-0 text-brand">
-                  <BrandIcon name="lock" size={15} />
-                </span>
+              <div
+                className="
+                  flex items-start gap-3
+                  rounded-xl bg-brand-soft p-4
+                "
+              >
+                <BrandIcon
+                  name="lock"
+                  size={17}
+                  className="mt-0.5 shrink-0 text-brand-text"
+                />
 
-                <p>
-                  Secure Razorpay Test Mode checkout. This demonstration does
-                  not involve real payment charges.
-                </p>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p className="text-xs font-semibold text-brand-text">
+                    Razorpay Test Mode
+                  </p>
+
+                  <p className="text-xs leading-6 text-muted">
+                    This demonstration uses test payments. No real money will be
+                    charged.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
-          <p className="mt-4 px-2 text-center text-xs leading-5 text-muted">
-            Your appointment is confirmed only after successful server-side
-            payment verification.
+          <p className="mt-4 px-3 text-center text-xs leading-6 text-muted">
+            Your appointment is confirmed after payment is verified.
           </p>
         </aside>
       </div>
@@ -1584,12 +1745,7 @@ function BookingFlow({ user, authLoading }) {
   );
 }
 
-// ============================================================
-// PAGE
-// ============================================================
-
-// Reset customer-specific booking and payment state
-// whenever the authenticated account changes.
+// Reset reservation and payment state when the authenticated account changes.
 export default function BookingPage() {
   const { user, loading } = useAuth();
 
