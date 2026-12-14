@@ -30,7 +30,7 @@ const SOCIAL_LINKS = [
   },
   {
     label: "Project repository",
-    href: "https://github.com/chaitanyamore/blissora",
+    href: "https://github.com/chaitanyamore003/Blissora",
     icon: "code",
   },
 ];
@@ -410,7 +410,7 @@ export default function Footer() {
             <FooterLinks title="The project" links={PROJECT_LINKS} />
 
             <a
-              href="https://github.com/chaitanyamore/blissora"
+              href="https://github.com/chaitanyamore003/Blissora"
               target="_blank"
               rel="noopener noreferrer"
               className={`${LINK_CLASSES} mt-1`}

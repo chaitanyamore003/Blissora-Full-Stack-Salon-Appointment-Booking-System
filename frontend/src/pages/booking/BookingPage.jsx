@@ -18,7 +18,6 @@ import {
 } from "../../api/appointment.api";
 
 import { getErrorInfo } from "../../api/client.api";
-
 import { openRazorpayCheckout } from "../../utils/razorpay";
 
 import {
@@ -35,6 +34,15 @@ import {
 } from "../../utils/booking";
 
 import BrandIcon from "../../components/brand/BrandIcon";
+
+import {
+  ServicePicker,
+  BookingDatePicker,
+} from "../../components/booking/BookingPickers";
+
+// ============================================================
+// SHARED STYLES
+// ============================================================
 
 const FOCUS = `
   focus-visible:outline-none
@@ -86,6 +94,10 @@ const TERMINAL_STATUSES = new Set([
   "NO_SHOW",
 ]);
 
+// ============================================================
+// HELPERS
+// ============================================================
+
 function errorMessage(error, fallback) {
   return error?.response
     ? getErrorInfo(error).message || fallback
@@ -128,10 +140,17 @@ function validPaymentResponse(data) {
   ].every((value) => typeof value === "string" && value.trim().length > 0);
 }
 
-// Fetch every catalog page so the treatment selector is complete.
+// ============================================================
+// LOAD COMPLETE SERVICE CATALOG
+// ============================================================
+
 async function loadCatalog(signal) {
   const firstPage = await getServices(
-    { page: 1, limit: 10, sort: "name" },
+    {
+      page: 1,
+      limit: 10,
+      sort: "name",
+    },
     { signal },
   );
 
@@ -149,7 +168,11 @@ async function loadCatalog(signal) {
 
   for (let page = 2; page <= totalPages; page += 1) {
     const data = await getServices(
-      { page, limit: 10, sort: "name" },
+      {
+        page,
+        limit: 10,
+        sort: "name",
+      },
       { signal },
     );
 
@@ -169,9 +192,9 @@ async function loadCatalog(signal) {
   ];
 }
 
-// ---------------------------------------------------------------------------
-// Shared presentation
-// ---------------------------------------------------------------------------
+// ============================================================
+// BOOKING SECTION
+// ============================================================
 
 function BookingSection({ number, title, description, children }) {
   return (
@@ -214,6 +237,10 @@ function BookingSection({ number, title, description, children }) {
   );
 }
 
+// ============================================================
+// NOTICE
+// ============================================================
+
 function Notice({ children, error = false, onRetry }) {
   return (
     <div
@@ -247,7 +274,8 @@ function Notice({ children, error = false, onRetry }) {
               mt-2 block rounded-md
               py-1 text-sm font-semibold
               underline underline-offset-4
-              disabled:cursor-not-allowed disabled:opacity-50
+              disabled:cursor-not-allowed
+              disabled:opacity-50
             `}
           >
             Try again
@@ -257,6 +285,10 @@ function Notice({ children, error = false, onRetry }) {
     </div>
   );
 }
+
+// ============================================================
+// SUMMARY ROW
+// ============================================================
 
 function SummaryRow({ label, value }) {
   return (
@@ -275,6 +307,10 @@ function SummaryRow({ label, value }) {
   );
 }
 
+// ============================================================
+// LOADING SLOTS
+// ============================================================
+
 function LoadingSlots() {
   return (
     <div role="status" aria-live="polite">
@@ -282,15 +318,18 @@ function LoadingSlots() {
 
       <div
         aria-hidden="true"
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+        className="
+          grid grid-cols-2 gap-3
+          sm:grid-cols-3 xl:grid-cols-4
+        "
       >
         {Array.from({ length: 8 }, (_, index) => (
           <div
             key={index}
             className="
-              h-12 animate-pulse rounded-xl
-              bg-secondary motion-reduce:animate-none
-            "
+                h-12 animate-pulse rounded-xl
+                bg-secondary motion-reduce:animate-none
+              "
           />
         ))}
       </div>
@@ -298,9 +337,9 @@ function LoadingSlots() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Booking flow
-// ---------------------------------------------------------------------------
+// ============================================================
+// MAIN BOOKING FLOW
+// ============================================================
 
 function BookingFlow({ user, authLoading }) {
   const location = useLocation();
@@ -312,19 +351,24 @@ function BookingFlow({ user, authLoading }) {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
 
   const [availabilityResult, setAvailabilityResult] = useState(null);
+
   const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
 
   const [notes, setNotes] = useState("");
 
   const [reservation, setReservation] = useState(null);
+
   const [paymentResponse, setPaymentResponse] = useState(null);
 
   const [paymentBusy, setPaymentBusy] = useState(false);
+
   const [paymentError, setPaymentError] = useState("");
+
   const [paymentMessage, setPaymentMessage] = useState("");
 
   const [terminal, setTerminal] = useState(false);
   const [checkOnly, setCheckOnly] = useState(false);
+
   const [creationUncertain, setCreationUncertain] = useState(false);
 
   const [now, setNow] = useState(Date.now);
@@ -336,13 +380,23 @@ function BookingFlow({ user, authLoading }) {
 
   const { minDate, maxDate } = getBookingDateRange();
 
-  // Query parameters preserve selections through authentication.
+  // ==========================================================
+  // QUERY PARAMETERS
+  // ==========================================================
+
   const requestedServiceId = searchParams.get("serviceId") || "";
+
   const requestedStaffId = searchParams.get("staffId") || "";
+
   const requestedDate = searchParams.get("date");
+
   const requestedSlot = searchParams.get("startDateTime") || "";
 
   const date = isBookingDateAllowed(requestedDate) ? requestedDate : minDate;
+
+  // ==========================================================
+  // CURRENT SERVICE
+  // ==========================================================
 
   const currentCatalog = catalog?.attempt === catalogAttempt ? catalog : null;
 
@@ -352,6 +406,10 @@ function BookingFlow({ user, authLoading }) {
     services.find((item) => String(item.id) === requestedServiceId) || null;
 
   const serviceId = service ? String(service.id) : "";
+
+  // ==========================================================
+  // CURRENT AVAILABILITY
+  // ==========================================================
 
   const availabilityKey = JSON.stringify([
     serviceId,
@@ -391,6 +449,10 @@ function BookingFlow({ user, authLoading }) {
     !currentAvailability?.error,
   );
 
+  // ==========================================================
+  // RESERVATION STATE
+  // ==========================================================
+
   const reservedAppointment = reservation?.appointment;
 
   const reservationExpiry = getReservationExpiry(reservedAppointment);
@@ -402,7 +464,7 @@ function BookingFlow({ user, authLoading }) {
   const selectionLocked =
     paymentBusy || Boolean(reservation) || creationUncertain;
 
-  // Keep the original selection visible once a reservation exists.
+  // Preserve the original selection after reservation.
   const summary = reservation?.selection || {
     serviceName: service?.name,
     category: service?.category,
@@ -424,9 +486,9 @@ function BookingFlow({ user, authLoading }) {
       ? Number(orderAmount) / 100
       : (reservedAppointment?.price ?? summary.price);
 
-  // -------------------------------------------------------------------------
-  // Selection management
-  // -------------------------------------------------------------------------
+  // ==========================================================
+  // SELECTION MANAGEMENT
+  // ==========================================================
 
   function updateSelection(changes) {
     const next = new URLSearchParams(searchParams);
@@ -439,7 +501,9 @@ function BookingFlow({ user, authLoading }) {
       }
     });
 
-    setSearchParams(next, { replace: true });
+    setSearchParams(next, {
+      replace: true,
+    });
   }
 
   function selectService(value) {
@@ -468,7 +532,10 @@ function BookingFlow({ user, authLoading }) {
   }
 
   function refreshAvailability() {
-    updateSelection({ startDateTime: "" });
+    updateSelection({
+      startDateTime: "",
+    });
+
     setAvailabilityAttempt((value) => value + 1);
   }
 
@@ -480,9 +547,9 @@ function BookingFlow({ user, authLoading }) {
     };
   }, []);
 
-  // -------------------------------------------------------------------------
-  // Catalog and availability
-  // -------------------------------------------------------------------------
+  // ==========================================================
+  // FETCH SERVICE CATALOG
+  // ==========================================================
 
   useEffect(() => {
     const controller = new AbortController();
@@ -512,6 +579,10 @@ function BookingFlow({ user, authLoading }) {
     return () => controller.abort();
   }, [catalogAttempt]);
 
+  // ==========================================================
+  // FETCH AVAILABILITY
+  // ==========================================================
+
   useEffect(() => {
     if (!serviceId) return;
 
@@ -520,8 +591,13 @@ function BookingFlow({ user, authLoading }) {
     async function fetchAvailability() {
       try {
         const data = await getAvailability(
-          { serviceId, date },
-          { signal: controller.signal },
+          {
+            serviceId,
+            date,
+          },
+          {
+            signal: controller.signal,
+          },
         );
 
         if (controller.signal.aborted) return;
@@ -552,6 +628,10 @@ function BookingFlow({ user, authLoading }) {
     return () => controller.abort();
   }, [serviceId, date, availabilityKey]);
 
+  // ==========================================================
+  // RESERVATION COUNTDOWN
+  // ==========================================================
+
   useEffect(() => {
     const timer = window.setInterval(
       () => setNow(Date.now()),
@@ -561,12 +641,13 @@ function BookingFlow({ user, authLoading }) {
     return () => window.clearInterval(timer);
   }, [reservation, terminal]);
 
-  // -------------------------------------------------------------------------
-  // Appointment status
-  // -------------------------------------------------------------------------
+  // ==========================================================
+  // APPOINTMENT STATUS
+  // ==========================================================
 
   async function fetchAppointment(id) {
     const data = await getAppointmentById(id);
+
     const appointment = extractAppointment(data);
 
     if (
@@ -582,11 +663,12 @@ function BookingFlow({ user, authLoading }) {
   function syncReservation(current, latest) {
     const updated = {
       ...current,
+
       appointment: {
         ...current.appointment,
         ...latest,
 
-        // Missing payment data must not retain an earlier paid/pending state.
+        // Do not retain outdated payment information.
         payment: latest.payment ?? null,
       },
     };
@@ -648,9 +730,9 @@ function BookingFlow({ user, authLoading }) {
     refreshAvailability();
   }
 
-  // -------------------------------------------------------------------------
-  // Reservation and payment
-  // -------------------------------------------------------------------------
+  // ==========================================================
+  // RESERVATION AND PAYMENT
+  // ==========================================================
 
   async function handlePayment() {
     if (paymentLock.current || authLoading || terminal || creationUncertain) {
@@ -690,6 +772,10 @@ function BookingFlow({ user, authLoading }) {
     let checkoutSubmitted = Boolean(credentials);
 
     try {
+      // ------------------------------------------------------
+      // CREATE APPOINTMENT RESERVATION
+      // ------------------------------------------------------
+
       if (!current) {
         if (
           !isBookingDateAllowed(date) ||
@@ -723,11 +809,12 @@ function BookingFlow({ user, authLoading }) {
         current = {
           appointment,
 
-          // Retain the original order for any permitted checkout retry.
+          // Preserve the original Razorpay order.
           checkoutAppointment: appointment,
 
           selection: {
             serviceName: appointment.serviceName || service.name,
+
             category: service.category,
 
             staffName:
@@ -754,19 +841,27 @@ function BookingFlow({ user, authLoading }) {
 
         creating = false;
 
-        if (handleTerminalStatus(appointment)) return;
+        if (handleTerminalStatus(appointment)) {
+          return;
+        }
       } else {
-        // Always check the existing reservation before retrying payment.
+        // Check existing reservation before retrying.
         const latest = await fetchAppointment(current.appointment.id);
 
         if (!mounted.current) return;
 
         current = syncReservation(current, latest);
 
-        if (handleTerminalStatus(latest)) return;
+        if (handleTerminalStatus(latest)) {
+          return;
+        }
       }
 
       const appointment = current.appointment;
+
+      // ------------------------------------------------------
+      // VERIFY CHECKOUT ELIGIBILITY
+      // ------------------------------------------------------
 
       if (
         appointment.status !== "PENDING_PAYMENT" ||
@@ -781,7 +876,10 @@ function BookingFlow({ user, authLoading }) {
         return;
       }
 
-      // Once credentials exist, retry verification without reopening checkout.
+      // ------------------------------------------------------
+      // OPEN RAZORPAY CHECKOUT
+      // ------------------------------------------------------
+
       if (!credentials) {
         if (checkOnly) {
           setPaymentMessage(
@@ -805,6 +903,7 @@ function BookingFlow({ user, authLoading }) {
         }
 
         const originalOrder = current.checkoutAppointment.payment;
+
         const latestOrder = appointment.payment;
 
         if (
@@ -862,10 +961,14 @@ function BookingFlow({ user, authLoading }) {
 
         credentials = checkout.paymentResponse;
 
-        // Payment verification credentials stay in memory.
+        // Keep verification credentials in memory only.
         setPaymentResponse(credentials);
         setCheckOnly(true);
       }
+
+      // ------------------------------------------------------
+      // VERIFY PAYMENT
+      // ------------------------------------------------------
 
       if (!mounted.current) return;
 
@@ -881,10 +984,12 @@ function BookingFlow({ user, authLoading }) {
       ) {
         current = syncReservation(current, verified);
 
-        if (handleTerminalStatus(verified)) return;
+        if (handleTerminalStatus(verified)) {
+          return;
+        }
       }
 
-      // Retrieve current details if verification returned a partial response.
+      // Retrieve current state if verification was partial.
       const latest = await fetchAppointment(appointment.id);
 
       if (!mounted.current) return;
@@ -913,7 +1018,8 @@ function BookingFlow({ user, authLoading }) {
             refreshAvailability();
           }
         } else {
-          // An uncertain POST response may still have created a reservation.
+          // The POST request may have created a reservation
+          // even when its response could not be confirmed.
           setCreationUncertain(true);
 
           setPaymentError(
@@ -946,6 +1052,10 @@ function BookingFlow({ user, authLoading }) {
     }
   }
 
+  // ==========================================================
+  // DISPLAY MESSAGES
+  // ==========================================================
+
   const paymentButtonLabel = authLoading
     ? "Checking your session…"
     : paymentBusy
@@ -965,15 +1075,19 @@ function BookingFlow({ user, authLoading }) {
         ? "The salon is closed on this date."
         : "Appointment availability is currently restricted.";
 
-  // -------------------------------------------------------------------------
-  // Page
-  // -------------------------------------------------------------------------
+  // ==========================================================
+  // PAGE UI
+  // ==========================================================
 
   return (
     <section
       aria-labelledby="booking-title"
-      className="bl-container min-h-[75vh] pb-12 pt-6 sm:pb-16 sm:pt-10"
+      className="
+        bl-container min-h-[75vh]
+        pb-12 pt-6 sm:pb-16 sm:pt-10
+      "
     >
+      {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="mb-6 sm:mb-8">
         <ol className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <li>
@@ -1016,10 +1130,13 @@ function BookingFlow({ user, authLoading }) {
         </ol>
       </nav>
 
+      {/* Page header */}
       <header
         className="
           mb-7 flex flex-col items-start gap-5
-          sm:mb-8 lg:flex-row lg:items-end lg:justify-between
+          sm:mb-8
+          lg:flex-row lg:items-end
+          lg:justify-between
         "
       >
         <div className="flex min-w-0 flex-col gap-3">
@@ -1036,8 +1153,8 @@ function BookingFlow({ user, authLoading }) {
             id="booking-title"
             className="
               font-display !text-3xl !font-extrabold
-              !leading-tight !tracking-headline !text-ink
-              sm:!text-4xl
+              !leading-tight !tracking-headline
+              !text-ink sm:!text-4xl
             "
           >
             Book your appointment
@@ -1062,20 +1179,26 @@ function BookingFlow({ user, authLoading }) {
         </span>
       </header>
 
+      {/* Main booking layout */}
       <div
         className="
           grid min-w-0 items-start gap-6
           lg:grid-cols-[minmax(0,1fr)_350px]
-          xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8
+          xl:grid-cols-[minmax(0,1fr)_380px]
+          xl:gap-8
         "
       >
+        {/* Appointment selection */}
         <fieldset
           disabled={selectionLocked}
           className="flex min-w-0 flex-col gap-5"
         >
           <legend className="sr-only">Appointment preferences</legend>
 
-          {/* Treatment */}
+          {/* ==================================================
+              STEP 01 — TREATMENT
+          ================================================== */}
+
           <BookingSection
             number="01"
             title="Choose your treatment"
@@ -1088,7 +1211,7 @@ function BookingFlow({ user, authLoading }) {
                 <div
                   aria-hidden="true"
                   className="
-                    h-12 animate-pulse rounded-xl
+                    h-[76px] animate-pulse rounded-2xl
                     bg-secondary motion-reduce:animate-none
                   "
                 />
@@ -1104,48 +1227,23 @@ function BookingFlow({ user, authLoading }) {
               <Notice>No treatments are currently available.</Notice>
             ) : (
               <>
-                <label className="flex min-w-0 flex-col gap-2">
-                  <span className="text-sm font-semibold text-ink">
-                    Treatment
-                  </span>
+                {/* Custom themed service dropdown */}
+                <ServicePicker
+                  services={services}
+                  value={serviceId}
+                  onChange={selectService}
+                  formatPrice={displayPrice}
+                  formatDuration={displayDuration}
+                  disabled={selectionLocked}
+                />
 
-                  <span className="relative block min-w-0">
-                    <select
-                      value={serviceId}
-                      onChange={(event) => selectService(event.target.value)}
-                      className={`${FIELD} appearance-none pr-11`}
-                    >
-                      <option value="" className="bg-surface text-ink">
-                        Select a treatment
-                      </option>
-
-                      {services.map((item) => (
-                        <option
-                          key={item.id}
-                          value={item.id}
-                          className="bg-surface text-ink"
-                        >
-                          {item.name} — {displayPrice(item.price)}
-                        </option>
-                      ))}
-                    </select>
-
-                    <BrandIcon
-                      name="down"
-                      size={17}
-                      className="
-                        pointer-events-none absolute right-4
-                        top-1/2 -translate-y-1/2 text-muted
-                      "
-                    />
-                  </span>
-                </label>
-
+                {/* Selected treatment information */}
                 {service && (
                   <div
                     className="
-                      flex flex-wrap items-start justify-between
-                      gap-4 rounded-xl border border-line
+                      flex flex-wrap items-start
+                      justify-between gap-4
+                      rounded-xl border border-line
                       bg-canvas p-4
                     "
                   >
@@ -1158,12 +1256,14 @@ function BookingFlow({ user, authLoading }) {
                         {service.category && (
                           <>
                             <span>{service.category}</span>
+
                             <span aria-hidden="true">·</span>
                           </>
                         )}
 
                         <span className="inline-flex items-center gap-1.5">
                           <BrandIcon name="clock" size={13} />
+
                           {displayDuration(service.durationMinutes)}
                         </span>
                       </div>
@@ -1171,8 +1271,9 @@ function BookingFlow({ user, authLoading }) {
 
                     <p
                       className="
-                        font-display text-lg font-extrabold
-                        tracking-tight text-ink
+                        font-display text-lg
+                        font-extrabold tracking-tight
+                        text-ink
                       "
                     >
                       {displayPrice(service.price)}
@@ -1183,43 +1284,47 @@ function BookingFlow({ user, authLoading }) {
             )}
           </BookingSection>
 
-          {/* Date */}
+          {/* ==================================================
+              STEP 02 — DATE
+          ================================================== */}
+
           <BookingSection
             number="02"
             title="Choose a date"
             description="Find a day that fits your schedule."
           >
-            <label className="flex min-w-0 flex-col gap-2">
-              <span className="text-sm font-semibold text-ink">
-                Appointment date
-              </span>
-
-              <input
-                type="date"
-                min={minDate}
-                max={maxDate}
-                value={date}
-                disabled={!service}
-                onChange={(event) => selectDate(event.target.value)}
-                aria-describedby="booking-timezone"
-                className={FIELD}
-              />
-            </label>
+            {/* Custom themed calendar */}
+            <BookingDatePicker
+              value={date}
+              minDate={minDate}
+              maxDate={maxDate}
+              onChange={selectDate}
+              formatDate={formatBookingDate}
+              disabled={!service || selectionLocked}
+            />
 
             <p
               id="booking-timezone"
-              className="flex items-start gap-2 text-xs leading-6 text-muted"
+              className="
+                flex items-start gap-2
+                text-xs leading-6 text-muted
+              "
             >
               <BrandIcon
                 name="clock"
                 size={15}
-                className="mt-1 shrink-0 text-brand-text"
+                className="
+                  mt-1 shrink-0 text-brand-text
+                "
               />
               All appointment times are shown in IST (Asia/Kolkata).
             </p>
           </BookingSection>
 
-          {/* Professional */}
+          {/* ==================================================
+              STEP 03 — PROFESSIONAL
+          ================================================== */}
+
           <BookingSection
             number="03"
             title="Select your professional"
@@ -1274,6 +1379,7 @@ function BookingFlow({ user, authLoading }) {
                           : "border-line bg-surface hover:border-brand-accent hover:bg-canvas",
                       ].join(" ")}
                     >
+                      {/* Professional avatar */}
                       <span
                         aria-hidden="true"
                         className={[
@@ -1288,6 +1394,7 @@ function BookingFlow({ user, authLoading }) {
                         {initial || <BrandIcon name="user" size={20} />}
                       </span>
 
+                      {/* Professional information */}
                       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                         <span className="break-words text-sm font-semibold text-ink">
                           {member.name || "Salon professional"}
@@ -1306,7 +1413,9 @@ function BookingFlow({ user, authLoading }) {
                         <BrandIcon
                           name="check"
                           size={18}
-                          className="shrink-0 text-brand-text"
+                          className="
+                            shrink-0 text-brand-text
+                          "
                         />
                       )}
                     </button>
@@ -1316,7 +1425,10 @@ function BookingFlow({ user, authLoading }) {
             )}
           </BookingSection>
 
-          {/* Time */}
+          {/* ==================================================
+              STEP 04 — APPOINTMENT TIME
+          ================================================== */}
+
           <BookingSection
             number="04"
             title="Choose an appointment time"
@@ -1402,7 +1514,10 @@ function BookingFlow({ user, authLoading }) {
             )}
           </BookingSection>
 
-          {/* Notes */}
+          {/* ==================================================
+              STEP 05 — OPTIONAL NOTES
+          ================================================== */}
+
           {isCustomer && (
             <BookingSection
               number="05"
@@ -1425,24 +1540,32 @@ function BookingFlow({ user, authLoading }) {
           )}
         </fieldset>
 
-        {/* Booking summary */}
+        {/* ====================================================
+            BOOKING SUMMARY
+        ==================================================== */}
+
         <aside
           aria-labelledby="booking-summary-title"
-          className="min-w-0 lg:sticky lg:top-24"
+          className="
+            min-w-0 lg:sticky lg:top-24
+          "
         >
           <div
             className="
               overflow-hidden rounded-panel
-              border border-line bg-surface shadow-card
+              border border-line bg-surface
+              shadow-card
             "
           >
+            {/* Summary header */}
             <header className="border-b border-line p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-2">
                   <h2
                     id="booking-summary-title"
                     className="
-                      font-display !text-xl !font-extrabold
+                      font-display !text-xl
+                      !font-extrabold
                       !tracking-tight !text-ink
                     "
                   >
@@ -1460,8 +1583,9 @@ function BookingFlow({ user, authLoading }) {
                   aria-hidden="true"
                   className="
                     flex h-10 w-10 shrink-0
-                    items-center justify-center rounded-xl
-                    bg-brand-soft text-brand-text
+                    items-center justify-center
+                    rounded-xl bg-brand-soft
+                    text-brand-text
                   "
                 >
                   <BrandIcon name="calendar" size={20} />
@@ -1469,7 +1593,9 @@ function BookingFlow({ user, authLoading }) {
               </div>
             </header>
 
+            {/* Summary content */}
             <div className="flex min-w-0 flex-col gap-5 p-5 sm:p-6">
+              {/* Selected service */}
               {summary.serviceName ? (
                 <div
                   className="
@@ -1482,8 +1608,9 @@ function BookingFlow({ user, authLoading }) {
                     aria-hidden="true"
                     className="
                       flex h-11 w-11 shrink-0
-                      items-center justify-center rounded-xl
-                      bg-brand-soft text-brand-text
+                      items-center justify-center
+                      rounded-xl bg-brand-soft
+                      text-brand-text
                     "
                   >
                     <BrandIcon name="scissors" size={22} />
@@ -1505,6 +1632,7 @@ function BookingFlow({ user, authLoading }) {
                 <Notice>Your selected treatment will appear here.</Notice>
               )}
 
+              {/* Appointment details */}
               <dl className="flex flex-col gap-4">
                 <SummaryRow
                   label="Professional"
@@ -1529,6 +1657,7 @@ function BookingFlow({ user, authLoading }) {
                       ? formatSlotRange(
                           reservedAppointment?.startDateTime ||
                             summary.startDateTime,
+
                           reservedAppointment?.endDateTime ||
                             summary.endDateTime,
                         )
@@ -1545,6 +1674,7 @@ function BookingFlow({ user, authLoading }) {
                 />
               </dl>
 
+              {/* Total amount */}
               <div className="border-t border-line pt-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="flex flex-col gap-1.5">
@@ -1557,9 +1687,10 @@ function BookingFlow({ user, authLoading }) {
 
                   <p
                     className="
-                      break-words font-display text-3xl
-                      font-extrabold leading-tight
-                      tracking-headline text-ink
+                      break-words font-display
+                      text-3xl font-extrabold
+                      leading-tight tracking-headline
+                      text-ink
                     "
                   >
                     {displayPrice(summaryPrice)}
@@ -1567,7 +1698,10 @@ function BookingFlow({ user, authLoading }) {
                 </div>
               </div>
 
-              {/* Reservation timer */}
+              {/* ==============================================
+                  RESERVATION TIMER
+              ============================================== */}
+
               {reservation && !terminal && (
                 <div
                   className={[
@@ -1617,21 +1751,27 @@ function BookingFlow({ user, authLoading }) {
                 </div>
               )}
 
+              {/* Payment error */}
               {paymentError && <Notice error>{paymentError}</Notice>}
 
+              {/* Payment status */}
               {paymentMessage && (
                 <div role="status" aria-live="polite">
                   <Notice>{paymentMessage}</Notice>
                 </div>
               )}
 
+              {/* Customer role restriction */}
               {user && !isCustomer && (
                 <Notice>
                   Appointments can only be booked using a customer account.
                 </Notice>
               )}
 
-              {/* Payment actions */}
+              {/* ==============================================
+                  PAYMENT ACTIONS
+              ============================================== */}
+
               <div className="flex flex-col gap-2">
                 {creationUncertain ? (
                   <>
@@ -1682,9 +1822,10 @@ function BookingFlow({ user, authLoading }) {
                       <span
                         aria-hidden="true"
                         className="
-                          h-4 w-4 shrink-0 animate-spin
-                          rounded-full border-2
-                          border-brand-on/30 border-t-brand-on
+                          h-4 w-4 shrink-0
+                          animate-spin rounded-full
+                          border-2 border-brand-on/30
+                          border-t-brand-on
                           motion-reduce:animate-none
                         "
                       />
@@ -1710,6 +1851,10 @@ function BookingFlow({ user, authLoading }) {
                 )}
               </div>
 
+              {/* ==============================================
+                  RAZORPAY TEST MODE DISCLOSURE
+              ============================================== */}
+
               <div
                 className="
                   flex items-start gap-3
@@ -1719,7 +1864,9 @@ function BookingFlow({ user, authLoading }) {
                 <BrandIcon
                   name="lock"
                   size={17}
-                  className="mt-0.5 shrink-0 text-brand-text"
+                  className="
+                    mt-0.5 shrink-0 text-brand-text
+                  "
                 />
 
                 <div className="flex min-w-0 flex-col gap-1.5">
@@ -1745,7 +1892,13 @@ function BookingFlow({ user, authLoading }) {
   );
 }
 
-// Reset reservation and payment state when the authenticated account changes.
+// ============================================================
+// BOOKING PAGE
+// ============================================================
+
+// Reset booking and payment state when the authenticated
+// account changes.
+
 export default function BookingPage() {
   const { user, loading } = useAuth();
 
