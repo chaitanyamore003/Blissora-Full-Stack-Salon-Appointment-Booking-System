@@ -141,8 +141,6 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 
 ## Screenshots
 
-> Screenshot slots are intentionally reserved below. Add captured images to `docs/assets/screenshots/` and uncomment the corresponding image references. Use demonstration data and redact tokens, credentials and personal information.
-
 ### Public website and authentication
 
 | Landing page | Treatment catalog |
@@ -776,10 +774,6 @@ Potential extensions include customer preference profiles, staff review response
 
 - GitHub: [@chaitanyamore003](https://github.com/chaitanyamore003)
 - LinkedIn: [Chaitanya More](https://www.linkedin.com/in/chaitanya-more-472203244/)
-
-## License
-
-No license has been specified for this repository. Add a `LICENSE` file and update this section if you choose to publish it under an open-source license.
 
 ---
 
