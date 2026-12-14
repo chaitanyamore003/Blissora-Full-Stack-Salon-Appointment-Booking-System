@@ -1,8 +1,7 @@
-<!-- Optional banner: add docs/assets/blissora-banner.png, then uncomment.
 <p align="center">
   <img src="docs/assets/blissora-banner.png" alt="Blissora — Salon Appointment Booking System" width="100%" />
 </p>
--->
+
 
 <h1 align="center">Blissora</h1>
 <p align="center"><strong>Less fuss. More you.</strong></p>
