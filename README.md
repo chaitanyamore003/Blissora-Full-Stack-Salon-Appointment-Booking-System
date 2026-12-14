@@ -147,25 +147,25 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 
 | Landing page | Treatment catalog |
 | --- | --- |
-| *Add landing-page screenshot here.* | *Add service-catalog screenshot here.* |
-| <!-- ![Blissora homepage](docs/assets/screenshots/landing-page.png) --> | <!-- ![Treatment catalog](docs/assets/screenshots/services.png) --> |
+|  |  |
+| ![Blissora homepage](docs/assets/screenshots/landing-page.png) | ![Treatment catalog](docs/assets/screenshots/services.png) |
 
 | Service details | Login and registration |
 | --- | --- |
-| *Add treatment-details screenshot here.* | *Add authentication screenshot here.* |
-| <!-- ![Treatment details](docs/assets/screenshots/service-details.png) --> | <!-- ![Authentication](docs/assets/screenshots/authentication.png) --> |
+| |  |
+| ![Treatment details](docs/assets/screenshots/service-details.png) | ![Authentication](docs/assets/screenshots/authentication.png) |
 
 ### Customer booking experience
 
 | Availability and booking | Razorpay Test Mode checkout |
 | --- | --- |
-| *Add date and time-slot selection screenshot here.* | *Add test checkout screenshot here.* |
-| <!-- ![Booking flow](docs/assets/screenshots/booking-flow.png) --> | <!-- ![Test checkout](docs/assets/screenshots/razorpay-checkout.png) --> |
+| |  |
+| ![Booking flow](docs/assets/screenshots/booking-flow.png) | ![Test checkout](docs/assets/screenshots/razorpay-checkout.png) |
 
 | Customer account and appointments | Confirmation, invoice and reviews |
 | --- | --- |
-| *Add account or appointment-history screenshot here.* | *Add confirmation or appointment-details screenshot here.* |
-| <!-- ![Customer appointments](docs/assets/screenshots/customer-appointments.png) --> | <!-- ![Appointment details](docs/assets/screenshots/appointment-details.png) --> |
+|  |  |
+| ![Customer appointments](docs/assets/screenshots/customer-appointments.png) |  ![Appointment details](docs/assets/screenshots/appointment-details.png) |
 
 ### Staff and administrator workspaces
 
