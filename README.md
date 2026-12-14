@@ -159,7 +159,7 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 
 | Availability and booking | Razorpay Test Mode checkout |
 | --- | --- |
-| |  |
+| | |
 | ![Booking flow](docs/assets/screenshots/booking-flow.png) | ![Test checkout](docs/assets/screenshots/razorpay-checkout.png) |
 
 | Customer account and appointments | Confirmation, invoice and reviews |
@@ -171,22 +171,19 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 
 | Staff dashboard | Staff appointments |
 | --- | --- |
-| *Add staff dashboard screenshot here.* | *Add assigned bookings screenshot here.* |
-| <!-- ![Staff dashboard](docs/assets/screenshots/staff-dashboard.png) --> | <!-- ![Staff appointments](docs/assets/screenshots/staff-appointments.png) --> |
+|  |  |
+|  ![Staff dashboard](docs/assets/screenshots/staff-dashboard.png)  |  ![Staff appointments](docs/assets/screenshots/staff-appointments.png) |
 
 | Admin dashboard | User management |
 | --- | --- |
-| *Add admin dashboard screenshot here.* | *Add admin user-management screenshot here.* |
-| <!-- ![Admin dashboard](docs/assets/screenshots/admin-dashboard.png) --> | <!-- ![User management](docs/assets/screenshots/admin-users.png) --> |
+|  |  |
+|  ![Admin dashboard](docs/assets/screenshots/admin-dashboard.png) |  ![User management](docs/assets/screenshots/admin-users.png)  |
 
 | Service and staff management | Scheduling administration |
 | --- | --- |
-| *Add catalog-management screenshot here.* | *Add scheduling screenshot here.* |
-| <!-- ![Catalog management](docs/assets/screenshots/admin-catalog.png) --> | <!-- ![Scheduling](docs/assets/screenshots/admin-scheduling.png) --> |
+|  |  |
+|  ![Catalog management](docs/assets/screenshots/admin-catalog.png)  |  ![Scheduling](docs/assets/screenshots/admin-scheduling.png)  |
 
-<!-- Optional: add a full-width light/dark comparison.
-![Light and dark themes](docs/assets/screenshots/theme-comparison.png)
--->
 
 ## Technology Stack
 
