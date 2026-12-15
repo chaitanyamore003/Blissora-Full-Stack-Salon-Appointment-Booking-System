@@ -55,9 +55,9 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 
 | Resource | Platform | Link |
 | --- | --- | --- |
-| Web application | Vercel | Add the live frontend URL |
-| REST API | Render | Add the deployed API base URL (`/api/v1`) |
-| Source code | GitHub | This repository |
+| Web application | Vercel | [Frontend URL](https://blissora-salon-appointment.vercel.app/) |
+| REST API | Render | [Backend Url](https://blissora-server.onrender.com) (`/api/v1`) |
+| Source code | GitHub | [Project Repo](https://github.com/chaitanyamore003/Blissora/) |
 
 <!-- Replace the two link placeholders above with the actual verified deployment URLs. -->
 
