@@ -55,9 +55,9 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 
 | Resource | Platform | Link |
 | --- | --- | --- |
-| Web application | Vercel | Add the live frontend URL |
-| REST API | Render | Add the deployed API base URL (`/api/v1`) |
-| Source code | GitHub | This repository |
+| Web application | Vercel | [Frontend URL](https://blissora-salon-appointment.vercel.app/) |
+| REST API | Render | [Backend Url](https://blissora-server.onrender.com) (`/api/v1`) |
+| Source code | GitHub | [Project Repo](https://github.com/chaitanyamore003/Blissora/) |
 
 <!-- Replace the two link placeholders above with the actual verified deployment URLs. -->
 
@@ -76,7 +76,6 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 - [Deployment](#deployment)
 - [Scope and Limitations](#scope-and-limitations)
 - [Author](#author)
-- [License](#license)
 
 ## Features
 
@@ -582,7 +581,7 @@ Blissora/
 │   ├── vite.config.js
 │   └── package.json
 ├── docs/
-│   └── assets/             # Optional banner and screenshot gallery
+│   └── assets/             
 └── README.md
 ```
 
@@ -598,11 +597,9 @@ Blissora/
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/chaitanyamore003/Blissora-Full-Stack-Salon-Appointment-Booking-System.git
 cd <YOUR_PROJECT_DIRECTORY>
 ```
-
-<!-- Replace repository and directory placeholders with the actual repository URL and clone directory. -->
 
 ### 2. Install and configure the backend
 
@@ -710,19 +707,6 @@ Development included **approximately 315 recorded backend test checks (300+)**, 
 | Invoice generation | Completion-triggered PDF generation, email attachment and authorized downloads. |
 | Notifications | Confirmation/reminder workflows and scheduled jobs. |
 | Reviews and administration | Review eligibility, ownership, public averages, admin listings and dashboard summaries. |
-
-> **Counting methodology:** The total is reconstructed from development-session records and is approximate. It includes manual checks and repeat verifications, not 315 distinct automated unit tests. It does not represent frontend regression coverage or a formal security audit.
-
-### Frontend regression checklist
-
-- [ ] Register/login, refresh the page, restore the session and log out.
-- [ ] Browse services and complete a fresh Razorpay Test Mode booking.
-- [ ] Verify customer appointment management, eligible invoice download and reviews.
-- [ ] Sign in as staff and manage an eligible assigned appointment.
-- [ ] Verify admin dashboard, users, catalog, staff and scheduling controls.
-- [ ] Check mobile layouts, light/dark styling, empty/error states and frontend build.
-
-The checklist is a recommended final validation pass, not a claim that every frontend regression test has already been recorded.
 
 ## Deployment
 
