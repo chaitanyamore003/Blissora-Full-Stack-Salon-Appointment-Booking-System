@@ -75,7 +75,7 @@ const findAssignedAppointment = async (staffId, appointmentId, transaction) => {
       id: appointmentId,
       staffId,
     },
-
+    // Lock updates; include customer details for reads.
     ...(transaction
       ? {
           transaction,

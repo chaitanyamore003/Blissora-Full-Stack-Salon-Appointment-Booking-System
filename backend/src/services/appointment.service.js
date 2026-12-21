@@ -74,6 +74,7 @@ const bookingTransaction = async (callback) => {
         isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED,
       },
       async (transaction) => {
+        // Require pessimistic transactions so booking locks work.
         const [config] = await sequelize.query(
           "SELECT @@session.tidb_txn_mode AS mode",
           {
@@ -96,6 +97,7 @@ const bookingTransaction = async (callback) => {
   } catch (err) {
     const errno = Number(err.original?.errno ?? err.parent?.errno);
 
+    // Turn lock timeouts and deadlocks into a retryable conflict.
     if ([1205, 1213].includes(errno)) {
       throw new ApiError(
         409,

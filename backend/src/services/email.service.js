@@ -23,6 +23,7 @@ const sendEmail = async ({ to, subject, html, attachments = [] }) => {
 
       ...(attachments.length > 0 ? { attachment: attachments } : {}),
     }),
+    // Stop waiting after 15 seconds.
     signal: AbortSignal.timeout(15000),
   });
 

@@ -52,7 +52,7 @@ const generateAvailableSlots = ({
   }
 
   const dayStart = toUTCDateTime(date, "00:00").getTime();
-
+  // Use the overlap of salon and staff hours.
   const workingStart =
     dayStart +
     Math.max(timeToSeconds(openTime), timeToSeconds(startTime)) * 1000;
@@ -68,7 +68,7 @@ const generateAvailableSlots = ({
   const durationMs = durationMinutes * 60 * 1000;
   const bufferMs = bufferMinutes * 60 * 1000;
   const intervalMs = SLOT_INTERVAL_MINUTES * 60 * 1000;
-
+  // Round up to the next slot boundary.
   const firstSlot =
     dayStart + Math.ceil((workingStart - dayStart) / intervalMs) * intervalMs;
 
@@ -96,7 +96,7 @@ const generateAvailableSlots = ({
 
     const end = start + durationMs;
     const occupiedUntil = end + bufferMs;
-
+    // The buffer must also be free.
     const hasConflict = blocked.some((interval) =>
       intervalsOverlap(start, occupiedUntil, interval.start, interval.end),
     );

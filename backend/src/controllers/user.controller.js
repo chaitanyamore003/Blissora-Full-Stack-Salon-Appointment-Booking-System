@@ -1,5 +1,6 @@
 const userService = require("../services/user.service");
 
+// Get the signed-in user's profile.
 const getMe = async (req, res, next) => {
   try {
     const userId = req.user.id;
@@ -15,6 +16,7 @@ const getMe = async (req, res, next) => {
   }
 };
 
+// Update the signed-in user's profile.
 const updateMe = async (req, res, next) => {
   try {
     const userId = req.user.id;
@@ -30,6 +32,7 @@ const updateMe = async (req, res, next) => {
   }
 };
 
+// Change the signed-in user's password.
 const changePassword = async (req, res, next) => {
   try {
     const userId = req.user.id;

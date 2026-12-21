@@ -31,7 +31,7 @@ const getInvoiceDetails = async (appointmentId) => {
   if (!appointment) {
     throw new ApiError(404, "APPOINTMENT_NOT_FOUND", "Appointment not found");
   }
-
+  // Only completed and paid appointments have invoices.
   if (
     appointment.status !== APPOINTMENT_STATUS.COMPLETED ||
     appointment.payment?.status !== "PAID"

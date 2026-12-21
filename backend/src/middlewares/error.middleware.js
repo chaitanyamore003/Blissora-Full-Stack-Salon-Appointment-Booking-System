@@ -1,5 +1,5 @@
 const ApiError = require("../utils/ApiError");
-
+// Handle unknown routes.
 const notFoundHandler = (req, res, next) => {
   return next(
     new ApiError(
@@ -9,12 +9,12 @@ const notFoundHandler = (req, res, next) => {
     ),
   );
 };
-
+// Format errors for the client.
 const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const errorCode = err.errorCode || "INTERNAL_SERVER_ERROR";
   const message = err.message || "Internal Server Error";
-  
+
   if (process.env.NODE_ENV === "development") {
     console.error(err);
   }

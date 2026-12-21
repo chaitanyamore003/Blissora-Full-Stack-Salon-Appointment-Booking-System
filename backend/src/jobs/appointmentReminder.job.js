@@ -44,7 +44,7 @@ const sendAppointmentReminders = async () => {
         }
 
         await sendAppointmentNotification(appointment, "reminder");
-
+        // Mark the same confirmed appointment as reminded.
         await Appointment.update(
           { reminderSent: true },
           {

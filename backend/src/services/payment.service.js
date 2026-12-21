@@ -109,7 +109,7 @@ const verifyAppointmentPayment = async (customerId, appointmentId, payload) => {
         "Payment signature verification failed",
       );
     }
-
+    // Allow a repeat only for the same payment ID.
     if (payment.status === "PAID") {
       if (payment.razorpayPaymentId !== razorpay_payment_id) {
         throw new ApiError(

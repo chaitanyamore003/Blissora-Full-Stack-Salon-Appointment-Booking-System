@@ -2,17 +2,12 @@
 
 // Assumes validated input from the validation middleware.
 
-// Import Service model
 const { Service } = require("../models");
 
-// Import sorting whitelist and custom error class
 const { SORT_OPTIONS } = require("../constants/service.constants");
 const ApiError = require("../utils/ApiError");
 
-/**
- * Get all active services with optional category filtering,
- * sorting and pagination.
- */
+// List active services with filters and pagination.
 const listServices = async ({ category, sort, page = 1, limit = 10 }) => {
   page = Math.max(1, Number(page) || 1);
   limit = Math.min(100, Math.max(1, Number(limit) || 10));
@@ -48,9 +43,7 @@ const listServices = async ({ category, sort, page = 1, limit = 10 }) => {
   };
 };
 
-/**
- * Get a single active service using its ID.
- */
+// Get a single active service using its ID.
 const getServiceById = async (id) => {
   const service = await Service.findOne({
     where: {
@@ -69,9 +62,7 @@ const getServiceById = async (id) => {
   };
 };
 
-/**
- * Get all unique categories from active services.
- */
+// Get all unique categories from active services.
 const listCategories = async () => {
   const categories = await Service.findAll({
     attributes: ["category"],
@@ -85,9 +76,7 @@ const listCategories = async () => {
   return categories.map((c) => c.category);
 };
 
-/**
- * Create a new service.
- */
+// Create a new service.
 const createService = async (payload) => {
   try {
     const service = await Service.create(payload);
@@ -133,9 +122,7 @@ const updateService = async (id, payload) => {
   return { ...service.toJSON(), price: Number(service.price) };
 };
 
-/**
- * Deactivate a service.
- */
+// Deactivate a service.
 const deactivateService = async (id) => {
   const [affected] = await Service.update(
     { isActive: false },
@@ -154,9 +141,7 @@ const deactivateService = async (id) => {
   };
 };
 
-/**
- * Set service active/inactive status.
- */
+// Set service active/inactive status.
 const setServiceStatus = async (id, isActive) => {
   const [affected] = await Service.update({ isActive }, { where: { id } });
 

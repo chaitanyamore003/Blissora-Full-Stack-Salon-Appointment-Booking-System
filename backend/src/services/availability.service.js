@@ -293,6 +293,7 @@ const getAvailability = async (payload, now = new Date()) => {
   result.staff = staffMembers.map((member) => {
     const key = String(member.id);
 
+    // Exclude leave and booked time.
     const blockedIntervals = [
       ...(leavesByStaff.get(key) || []),
       ...(appointmentsByStaff.get(key) || []),

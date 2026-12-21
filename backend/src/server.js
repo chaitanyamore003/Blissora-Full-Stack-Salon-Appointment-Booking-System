@@ -9,7 +9,7 @@ const {
 } = require("./jobs/appointmentReminder.job");
 
 const PORT = process.env.PORT || 5000;
-
+// Connect the database, then start the server and jobs.
 const startServer = async () => {
   try {
     await db.authenticate();

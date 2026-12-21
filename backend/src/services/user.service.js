@@ -1,23 +1,14 @@
 "use strict";
 
-// External imports
 const bcrypt = require("bcrypt");
 
-// Local imports
 const ApiError = require("../utils/ApiError");
 
-// Models
 const { Users, RefreshToken } = require("../models");
 
-/**
- * User service — assumes all input has been validated and normalized
- * by src/validators/user.validator.js before reaching these functions.
- */
+// Input is validated by the user validator.
 
-/**
- * Fetches the current user's profile.
- * @param {number} userId - The user's ID.
- */
+// Fetches the current user's profile.
 const getCurrentUser = async (userId) => {
   // Find the user in the database
   const user = await Users.findByPk(userId);
@@ -38,11 +29,7 @@ const getCurrentUser = async (userId) => {
   };
 };
 
-/**
- * Updates the user's profile.
- * @param {number} userId - The user's ID.
- * @param {Object} payload - Validated profile data.
- */
+// Updates the user's profile.
 const updateUser = async (userId, payload) => {
   // Find the user in the database
   const user = await Users.findByPk(userId);
@@ -69,11 +56,7 @@ const updateUser = async (userId, payload) => {
   };
 };
 
-/**
- * Changes the user's password.
- * @param {number} userId - The user's ID.
- * @param {Object} payload - Validated password data.
- */
+// Changes the user's password.
 const changePassword = async (userId, { currentPassword, newPassword }) => {
   // Find the user in the database
   const user = await Users.findByPk(userId);

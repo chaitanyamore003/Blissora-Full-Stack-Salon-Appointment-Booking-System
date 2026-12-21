@@ -82,6 +82,7 @@ const createReview = async (customerId, payload) => {
       repliedAt: null,
     });
   } catch (err) {
+    // The database prevents duplicate reviews.
     if (err instanceof UniqueConstraintError) {
       throw new ApiError(
         409,

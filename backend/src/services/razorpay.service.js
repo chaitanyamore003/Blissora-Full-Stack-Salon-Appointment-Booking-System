@@ -44,7 +44,7 @@ const verifyRazorpaySignature = ({ orderId, paymentId, signature }) => {
     .digest();
 
   const received = Buffer.from(signature, "hex");
-
+  // Compare signatures in constant time.
   return crypto.timingSafeEqual(expected, received);
 };
 
