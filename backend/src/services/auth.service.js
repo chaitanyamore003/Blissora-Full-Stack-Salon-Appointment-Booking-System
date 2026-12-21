@@ -33,6 +33,47 @@ const RESET_TOKEN_EXPIRY_MINUTES = Number(
   process.env.RESET_TOKEN_EXPIRY_MINUTES || 30,
 );
 
+const DEFAULT_FRONTEND_URL = "http://localhost:5173";
+
+/**
+ * Returns a clean origin (scheme + host) for building frontend links.
+ *
+ * Defensive against malformed env values such as accidentally
+ * concatenated URLs:
+ *   "https://blissora-salon-appointment.vercel.app.http://localhost:5173"
+ * or comma/space-separated lists.
+ */
+const getFrontendBaseUrl = () => {
+  const raw = (
+    process.env.FRONTEND_URL ||
+    process.env.APP_URL ||
+    DEFAULT_FRONTEND_URL
+  )
+    .trim()
+    .replace(/^["']|["']$/g, ""); // strip accidental surrounding quotes
+
+  // Split on whitespace, commas, or a dot immediately before a second
+  // http(s):// — handles the exact paste accident we saw in the email.
+  const candidates = raw
+    .split(/[\s,]+|\.(?=https?:\/\/)/)
+    .map((value) => value.trim().replace(/\.+$/, "").replace(/\/+$/, ""))
+    .filter(Boolean);
+
+  for (const candidate of candidates) {
+    try {
+      const parsed = new URL(candidate);
+
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.origin;
+      }
+    } catch {
+      // Try the next candidate.
+    }
+  }
+
+  return DEFAULT_FRONTEND_URL;
+};
+
 /**
  * Hashes a raw password reset token for safe storage.
  * @param {string} rawToken
@@ -44,24 +85,15 @@ const hashResetToken = (rawToken) =>
  * Builds the password reset URL that will be emailed to the user.
  * @param {string} rawToken
  */
-const buildResetUrl = (rawToken) => {
-  const baseUrl =
-    process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173";
-
-  return `${baseUrl.replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(
+const buildResetUrl = (rawToken) =>
+  `${getFrontendBaseUrl()}/reset-password?token=${encodeURIComponent(
     rawToken,
   )}`;
-};
 
 /**
  * Builds the login URL used in the post-reset confirmation email.
  */
-const buildLoginUrl = () => {
-  const baseUrl =
-    process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173";
-
-  return `${baseUrl.replace(/\/+$/, "")}/login`;
-};
+const buildLoginUrl = () => `${getFrontendBaseUrl()}/login`;
 
 /**
  * Registers a new user.

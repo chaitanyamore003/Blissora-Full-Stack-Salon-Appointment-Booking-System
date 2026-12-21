@@ -1035,9 +1035,23 @@ const buildPasswordResetEmail = ({
                       ignore this email — your current password will not change.
                     </p>
 
-                    ${detailRow("Sent to", safeTo)}
+                    <!-- detailRow returns <tr>; it must live inside a <table> -->
+                    <table
+                      role="presentation"
+                      width="100%"
+                      cellpadding="0"
+                      cellspacing="0"
+                      border="0"
+                      style="
+                        width:100%;
+                        border-collapse:collapse;
+                      "
+                    >
+                      ${detailRow("Sent to", safeTo)}
 
-                    ${detailRow("Expires in", `${expiresInMinutes} minutes`, true)}
+                      ${detailRow("Expires in", `${expiresInMinutes} minutes`, true)}
+                    </table>
+
                   </td>
                 </tr>
               </table>
