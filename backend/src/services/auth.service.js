@@ -2,6 +2,7 @@
 
 // External imports
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 
 // Local imports
 const ApiError = require("../utils/ApiError");
@@ -12,6 +13,13 @@ const {
   hashRefreshToken,
 } = require("../utils/token");
 
+const {
+  buildPasswordResetEmail,
+  buildPasswordResetSuccessEmail,
+} = require("../utils/emailTemplates");
+
+const { sendEmail } = require("../services/email.service");
+
 // Models
 const { Users, RefreshToken } = require("../models");
 
@@ -20,6 +28,41 @@ const { Users, RefreshToken } = require("../models");
  * by src/validators/auth.validator.js before reaching these functions.
  */
 
+// Password reset token lifetime (minutes).
+const RESET_TOKEN_EXPIRY_MINUTES = Number(
+  process.env.RESET_TOKEN_EXPIRY_MINUTES || 30,
+);
+
+/**
+ * Hashes a raw password reset token for safe storage.
+ * @param {string} rawToken
+ */
+const hashResetToken = (rawToken) =>
+  crypto.createHash("sha256").update(rawToken).digest("hex");
+
+/**
+ * Builds the password reset URL that will be emailed to the user.
+ * @param {string} rawToken
+ */
+const buildResetUrl = (rawToken) => {
+  const baseUrl =
+    process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173";
+
+  return `${baseUrl.replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(
+    rawToken,
+  )}`;
+};
+
+/**
+ * Builds the login URL used in the post-reset confirmation email.
+ */
+const buildLoginUrl = () => {
+  const baseUrl =
+    process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173";
+
+  return `${baseUrl.replace(/\/+$/, "")}/login`;
+};
+
 /**
  * Registers a new user.
  * @param {Object} payload - Validated registration data.
@@ -27,10 +70,7 @@ const { Users, RefreshToken } = require("../models");
 const registerUser = async (payload) => {
   const { name, email, phone, password } = payload;
 
-  // Check if the user already exists
-  const existingUser = await Users.findOne({
-    where: { email },
-  });
+  const existingUser = await Users.findOne({ where: { email } });
 
   if (existingUser) {
     throw new ApiError(
@@ -40,10 +80,8 @@ const registerUser = async (payload) => {
     );
   }
 
-  // Hash the password before storing it
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  // Create the user
   let user;
 
   try {
@@ -54,7 +92,6 @@ const registerUser = async (payload) => {
       password: hashedPassword,
     });
   } catch (err) {
-    // Handle duplicate email errors caused by concurrent requests
     if (err.name === "SequelizeUniqueConstraintError") {
       throw new ApiError(
         409,
@@ -66,7 +103,6 @@ const registerUser = async (payload) => {
     throw err;
   }
 
-  // Return only safe user details
   return {
     id: user.id,
     name: user.name,
@@ -80,10 +116,7 @@ const registerUser = async (payload) => {
  * @param {Object} payload - Validated login data.
  */
 const loginUser = async ({ email, password }) => {
-  // Find the user in the database
-  const user = await Users.findOne({
-    where: { email },
-  });
+  const user = await Users.findOne({ where: { email } });
 
   if (!user) {
     throw new ApiError(
@@ -93,7 +126,6 @@ const loginUser = async ({ email, password }) => {
     );
   }
 
-  // Prevent disabled users from logging in
   if (!user.isActive) {
     throw new ApiError(
       403,
@@ -102,7 +134,6 @@ const loginUser = async ({ email, password }) => {
     );
   }
 
-  // Verify the submitted password against the stored hash
   const isPasswordValid = await bcrypt.compare(password, user.password);
 
   if (!isPasswordValid) {
@@ -113,33 +144,27 @@ const loginUser = async ({ email, password }) => {
     );
   }
 
-  // Generate an access token
   const accessToken = generateAccessToken({
     id: user.id,
     email: user.email,
     role: user.role,
   });
 
-  // Generate a random refresh token
   const rawRefreshToken = generateRefreshToken();
 
-  // Store only the SHA-256 hash of the refresh token
   const refreshTokenHash = hashRefreshToken(rawRefreshToken);
 
-  // Calculate refresh token expiry date
   const refreshExpiresAt = new Date(
     Date.now() +
       Number(process.env.JWT_REFRESH_EXPIRY_DAYS || 7) * 24 * 60 * 60 * 1000,
   );
 
-  // Save the hashed refresh token in the database
   await RefreshToken.create({
     userId: user.id,
     tokenHash: refreshTokenHash,
     expiresAt: refreshExpiresAt,
   });
 
-  // Return the raw refresh token only to the client
   return {
     accessToken,
     refreshToken: rawRefreshToken,
@@ -157,10 +182,8 @@ const loginUser = async ({ email, password }) => {
  * @param {string} rawRefreshToken - The refresh token provided by the client.
  */
 const refreshTokenRotate = async (rawRefreshToken) => {
-  // Hash the received token to find its database record
   const refreshTokenHash = hashRefreshToken(rawRefreshToken);
 
-  // Find a token that has not been revoked
   const existingToken = await RefreshToken.findOne({
     where: {
       tokenHash: refreshTokenHash,
@@ -176,7 +199,6 @@ const refreshTokenRotate = async (rawRefreshToken) => {
     );
   }
 
-  // Check whether the refresh token has expired
   if (existingToken.expiresAt < new Date()) {
     throw new ApiError(
       401,
@@ -185,7 +207,6 @@ const refreshTokenRotate = async (rawRefreshToken) => {
     );
   }
 
-  // Find the user associated with the refresh token
   const user = await Users.findByPk(existingToken.userId);
 
   if (!user) {
@@ -196,7 +217,6 @@ const refreshTokenRotate = async (rawRefreshToken) => {
     );
   }
 
-  // Prevent disabled users from refreshing their session
   if (!user.isActive) {
     throw new ApiError(
       403,
@@ -205,37 +225,30 @@ const refreshTokenRotate = async (rawRefreshToken) => {
     );
   }
 
-  // Revoke the old refresh token
   existingToken.revokedAt = new Date();
   await existingToken.save();
 
-  // Generate a replacement refresh token
   const newRawRefreshToken = generateRefreshToken();
 
-  // Store only the hash of the new refresh token
   const newRefreshTokenHash = hashRefreshToken(newRawRefreshToken);
 
-  // Calculate the new refresh token expiry date
   const newRefreshExpiresAt = new Date(
     Date.now() +
       Number(process.env.JWT_REFRESH_EXPIRY_DAYS || 7) * 24 * 60 * 60 * 1000,
   );
 
-  // Save the new refresh token in the database
   await RefreshToken.create({
     userId: user.id,
     tokenHash: newRefreshTokenHash,
     expiresAt: newRefreshExpiresAt,
   });
 
-  // Generate a new access token
   const newAccessToken = generateAccessToken({
     id: user.id,
     email: user.email,
     role: user.role,
   });
 
-  // Return the new tokens and user details
   return {
     accessToken: newAccessToken,
     refreshToken: newRawRefreshToken,
@@ -253,7 +266,6 @@ const refreshTokenRotate = async (rawRefreshToken) => {
  * @param {string} rawRefreshToken - The refresh token provided by the client.
  */
 const logoutUser = async (rawRefreshToken) => {
-  // If no refresh token is provided, the user is already logged out
   if (!rawRefreshToken) {
     return {
       logout: true,
@@ -261,10 +273,8 @@ const logoutUser = async (rawRefreshToken) => {
     };
   }
 
-  // Hash the received token to find its database record
   const refreshTokenHash = hashRefreshToken(rawRefreshToken);
 
-  // Find an active refresh token
   const existingToken = await RefreshToken.findOne({
     where: {
       tokenHash: refreshTokenHash,
@@ -272,7 +282,6 @@ const logoutUser = async (rawRefreshToken) => {
     },
   });
 
-  // Treat invalid or already revoked tokens as logged out
   if (!existingToken) {
     return {
       logout: true,
@@ -281,12 +290,168 @@ const logoutUser = async (rawRefreshToken) => {
     };
   }
 
-  // Revoke the refresh token
   existingToken.revokedAt = new Date();
   await existingToken.save();
 
+  return { logout: true };
+};
+
+/**
+ * Sends a password reset email if the account exists.
+ *
+ * Deliberately does NOT throw when the email is unregistered or the
+ * account is disabled — the controller always returns a generic 200
+ * so an attacker cannot enumerate accounts.
+ *
+ * @param {Object} payload - Validated forgot-password data.
+ */
+const forgotPassword = async ({ email }) => {
+  const user = await Users.findOne({ where: { email } });
+
+  // Unknown email — silently succeed.
+  if (!user) {
+    return { sent: true };
+  }
+
+  // Disabled accounts must not be able to reset and reactivate.
+  if (!user.isActive) {
+    return { sent: true };
+  }
+
+  // High-entropy, URL-safe raw token.
+  const rawResetToken = crypto.randomBytes(32).toString("hex");
+
+  // Persist only the hash — raw token exists in memory just long
+  // enough to be emailed.
+  user.resetTokenHash = hashResetToken(rawResetToken);
+
+  user.resetTokenExpiresAt = new Date(
+    Date.now() + RESET_TOKEN_EXPIRY_MINUTES * 60 * 1000,
+  );
+
+  await user.save();
+
+  const resetUrl = buildResetUrl(rawResetToken);
+
+  // Send the email. If delivery fails we log it but still return
+  // success — the response must not differ based on whether the
+  // mailbox accepted it.
+  try {
+    const { subject, html } = buildPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetUrl,
+      expiresInMinutes: RESET_TOKEN_EXPIRY_MINUTES,
+    });
+
+    await sendEmail({
+      to: user.email,
+      subject,
+      html,
+    });
+  } catch (err) {
+    console.error(
+      `[auth] Failed to send password reset email to ${user.email}:`,
+      err,
+    );
+  }
+
+  return { sent: true };
+};
+
+/**
+ * Resets a user's password using a valid reset token.
+ *
+ * On success:
+ *  - password is re-hashed,
+ *  - reset token is cleared (single-use),
+ *  - all existing refresh tokens are revoked (forces re-login everywhere),
+ *  - a confirmation email is sent (best-effort).
+ *
+ * @param {Object} payload - Validated reset-password data.
+ */
+const resetPassword = async ({ token, password }) => {
+  const tokenHash = hashResetToken(token);
+
+  // Look up without filtering on expiry so we can return a distinct
+  // TOKEN_EXPIRED code, which the frontend maps to the same
+  // "invalid link" screen.
+  const user = await Users.findOne({
+    where: { resetTokenHash: tokenHash },
+  });
+
+  if (!user) {
+    throw new ApiError(
+      400,
+      "INVALID_TOKEN",
+      "This password reset link is invalid. Please request a new one.",
+    );
+  }
+
+  if (!user.resetTokenExpiresAt || user.resetTokenExpiresAt < new Date()) {
+    throw new ApiError(
+      400,
+      "TOKEN_EXPIRED",
+      "This password reset link has expired. Please request a new one.",
+    );
+  }
+
+  if (!user.isActive) {
+    throw new ApiError(
+      403,
+      "ACCOUNT_DISABLED",
+      "Your account has been disabled",
+    );
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  const changedAt = new Date();
+
+  // Update password and clear the reset token atomically.
+  user.password = hashedPassword;
+  user.resetTokenHash = null;
+  user.resetTokenExpiresAt = null;
+
+  await user.save();
+
+  // Revoke every active refresh token — a password change is a
+  // strong signal the old session may be compromised.
+  await RefreshToken.update(
+    { revokedAt: new Date() },
+    {
+      where: {
+        userId: user.id,
+        revokedAt: null,
+      },
+    },
+  );
+
+  // Confirmation email — best-effort. The password is already changed
+  // at this point, so an SMTP failure must not make the reset itself
+  // appear to have failed.
+  try {
+    const { subject, html } = buildPasswordResetSuccessEmail({
+      name: user.name,
+      changedAt,
+      loginUrl: buildLoginUrl(),
+    });
+
+    await sendEmail({
+      to: user.email,
+      subject,
+      html,
+    });
+  } catch (err) {
+    console.error(
+      `[auth] Failed to send password reset confirmation to ${user.email}:`,
+      err,
+    );
+  }
+
   return {
-    logout: true,
+    id: user.id,
+    email: user.email,
   };
 };
 
@@ -295,4 +460,6 @@ module.exports = {
   loginUser,
   refreshTokenRotate,
   logoutUser,
+  forgotPassword,
+  resetPassword,
 };

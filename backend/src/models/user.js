@@ -51,6 +51,19 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
 
+      // SHA-256 hash of the raw password reset token.
+      // The raw token is emailed to the user and never stored.
+      resetTokenHash: {
+        type: DataTypes.STRING(64),
+        allowNull: true,
+      },
+
+      // Expiry timestamp for the reset token.
+      resetTokenExpiresAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+
       role: {
         type: DataTypes.ENUM("CUSTOMER", "STAFF", "ADMIN"),
         allowNull: false,

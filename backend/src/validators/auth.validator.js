@@ -14,6 +14,17 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+// Forgot Password Schema
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().min(1, "Email is required"),
+});
+
+// Reset Password Schema
+const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, "Reset token is required"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
 // Refresh token validation
 const refreshTokenSchema = z.object({
   refreshToken: z.string().min(1, "Refresh token is required"),
@@ -27,6 +38,8 @@ const logoutSchema = z.object({
 module.exports = {
   registerSchema,
   loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   refreshTokenSchema,
   logoutSchema,
 };

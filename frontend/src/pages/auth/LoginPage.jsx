@@ -397,6 +397,35 @@ export default function LoginPage() {
           })}
         />
 
+        {/* ============================================== */}
+        {/* FORGOT PASSWORD */}
+        {/* ============================================== */}
+
+        {!workspaceLogin && (
+          <div className="-mt-2 flex justify-end">
+            <Link
+              to="/forgot-password"
+              replace
+              state={{
+                from,
+                backgroundLocation,
+              }}
+              className="
+                rounded-sm text-xs font-semibold
+                !text-brand-text underline-offset-4
+                hover:underline
+                focus-visible:outline-none
+                focus-visible:ring-2
+                focus-visible:ring-brand
+                focus-visible:ring-offset-2
+                focus-visible:ring-offset-surface
+              "
+            >
+              Forgot password?
+            </Link>
+          </div>
+        )}
+
         {errors.root?.message && <FormError message={errors.root.message} />}
 
         {/* Submit action */}

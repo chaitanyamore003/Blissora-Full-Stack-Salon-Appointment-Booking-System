@@ -31,6 +31,8 @@ import BookingConfirmationPage from "../pages/booking/BookingConfirmationPage";
 // Authentication pages
 import LoginPage from "../pages/auth/LoginPage";
 import RegisterPage from "../pages/auth/RegisterPage";
+import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
+import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
 
 // Shared account pages
 import AccountPage from "../pages/account/AccountPage";
@@ -61,7 +63,12 @@ import AdminSchedulingPage from "../pages/admin/AdminSchedulingPage";
 // AUTHENTICATION MODAL CONFIGURATION
 // ============================================================
 
-const AUTH_PATHS = new Set(["/login", "/register"]);
+const AUTH_PATHS = new Set([
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+]);
 
 const PUBLIC_BACKGROUND_PATHS = new Set([
   "/",
@@ -132,7 +139,8 @@ export default function AppRoutes() {
     : undefined;
 
   // Preserve the background when switching between
-  // login and registration or closing the popup.
+  // login, registration, and password recovery or
+  // closing the popup.
 
   const modalLocation = isAuthRoute
     ? {
@@ -319,6 +327,10 @@ export default function AppRoutes() {
             <Route path="login" element={<LoginPage />} />
 
             <Route path="register" element={<RegisterPage />} />
+
+            <Route path="forgot-password" element={<ForgotPasswordPage />} />
+
+            <Route path="reset-password" element={<ResetPasswordPage />} />
           </Route>
         </Routes>
       )}
