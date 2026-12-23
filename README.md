@@ -145,7 +145,7 @@ The application uses a React single-page frontend, versioned Express REST APIs, 
 | Landing page | Treatment catalog |
 | --- | --- |
 |  |  |
-| ![Blissora homepage](docs/assets/screenshots/landing-page.png) | ![Treatment catalog](docs/assets/screenshots/services.png) |
+| ![Blissora homepage](https://res.cloudinary.com/ddivlvrkv/image/upload/v1797358151/landing-page-cloudinary_ljwydm.png) | ![Treatment catalog](docs/assets/screenshots/services.png) |
 
 | Service details | Login and registration |
 | --- | --- |
